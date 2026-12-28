@@ -2,6 +2,8 @@
 import { createBot } from "./server.js";
 import { openStore } from "./store.js";
 import { telegram } from "./telegram.js";
+import { check, formatVerdict } from "../scam/check.js";
+import { liveSources } from "../scam/sources.js";
 
 function required(name: string): string {
   const value = process.env[name];
@@ -22,10 +24,16 @@ if (command === "set-webhook") {
   console.log("webhook set");
 } else {
   const store = openStore(process.env.DATABASE_PATH ?? "scamcheck.db");
+  const key = required("IDENTIFIER_KEY");
   const bot = createBot({
     store,
     secret,
-    key: required("IDENTIFIER_KEY"),
+    key,
+    investigate: async (opened) => {
+      const { record } = await check(opened, liveSources, { key, pastHighRisk: (value) => store.pastHighRisk(value, opened.id) });
+      // Images are not stored until Show the Trap, so the case must not point at any.
+      return { record: { ...record, screenshots: [] }, text: formatVerdict(record) };
+    },
     send: ({ chatId, text }) => telegram("sendMessage", { chat_id: chatId, text, link_preview_options: { is_disabled: true } }),
   });
   const port = Number(process.env.PORT ?? 8080);

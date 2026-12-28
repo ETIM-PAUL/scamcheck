@@ -10,14 +10,18 @@
     "test": "tsc && node --test \"dist/test/**/*.test.js\"",
     "visit": "tsc && node dist/src/browser/cli.js",
     "wallet": "tsc && node dist/src/wallet/cli.js",
-    "bot": "tsc && node --env-file-if-exists=.env dist/src/bot/main.js"
+    "bot": "tsc && node --env-file-if-exists=.env dist/src/bot/main.js",
+    "browser-service": "tsc && node --env-file-if-exists=.env dist/src/browser/server.js",
+    "evaluate": "tsc && node dist/src/scam/evaluate.js"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
     "typescript": "^7.1.2"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "playwright": "^1.66.1",
+    "tldts": "^7.6.10",
     "viem": "^2.58.15",
     "zod": "^4.6.7"
   }

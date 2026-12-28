@@ -2,12 +2,28 @@ import http from "node:http";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { handle, type Reply, type Update } from "./handle.js";
 import type { Store } from "./store.js";
+import type { Case } from "../schema.js";
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
-export type BotOptions = { store: Store; secret: string; key: string; send: (reply: Reply) => Promise<void> };
+export type BotOptions = {
+  store: Store;
+  secret: string;
+  key: string;
+  send: (reply: Reply) => Promise<void>;
+  // Looks into a saved case and returns it with a verdict, plus the text to send back.
+  investigate?: (record: Case) => Promise<{ record: Case; text: string }>;
+};
 
-export function createBot({ store, secret, key, send }: BotOptions) {
+export function createBot({ store, secret, key, send, investigate }: BotOptions) {
+  async function respond(reply: Reply) {
+    await send(reply);
+    if (!reply.check || !investigate) return;
+    const { record, text } = await investigate(reply.check);
+    // Nothing is sent about a case the user has since deleted.
+    if (store.update(record)) await send({ chatId: reply.chatId, text });
+  }
+
   return http.createServer((req, res) => {
     const end = (status: number) => void res.writeHead(status).end();
     if (req.method === "GET" && req.url === "/health") return end(200);
@@ -33,7 +49,7 @@ export function createBot({ store, secret, key, send }: BotOptions) {
         return end(200);
       }
       end(200);
-      if (reply) send(reply).catch((error: Error) => console.error("reply failed:", error.message));
+      if (reply) respond(reply).catch((error: Error) => console.error("reply failed:", error.message));
     });
   });
 }

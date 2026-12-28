@@ -19,7 +19,8 @@ export type Update = {
     voice?: unknown;
   };
 };
-export type Reply = { chatId: number; text: string };
+// `check` is set when there is a case to look into after replying.
+export type Reply = { chatId: number; text: string; check?: Case };
 
 export const PER_MINUTE = 5;
 export const PER_DAY = 30;
@@ -100,5 +101,11 @@ export function handle(update: Update, store: Store, key: string, now = Date.now
     alerts: [],
   };
   store.save(user, chatId, fileId, record);
-  return reply(`I have saved this as ${record.id}. I have not checked it yet, so do not pay, sign in or share any code because of it.`);
+  if (!record.input.text && !links.length) {
+    return reply(`I have saved this as ${record.id}, but I cannot read screenshots yet. Send the message text or link from it.`);
+  }
+  return {
+    ...reply(`I have saved this as ${record.id} and I am checking it. Until you hear back, do not pay, sign in or share any code.`),
+    check: record,
+  };
 }

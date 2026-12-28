@@ -86,6 +86,37 @@ test("limits floods, says so once, and still allows /forget", () => {
   assert.equal(store.casesFor(user(5)).length, 0);
 });
 
+test("sends the verdict after the first reply, unless the case was deleted", async () => {
+  const replies: string[] = [];
+  let finish!: () => void;
+  const gate = new Promise<void>((done) => (finish = done));
+  const checking = createBot({
+    store, secret, key,
+    send: async (r) => void replies.push(r.text),
+    investigate: async (record) => {
+      if (record.input.text === "delete me") await gate;
+      return { record: { ...record, status: "decided" }, text: `verdict for ${record.id}` };
+    },
+  });
+  await new Promise<void>((done) => checking.listen(0, "127.0.0.1", done));
+  const url = `http://127.0.0.1:${(checking.address() as AddressInfo).port}/telegram`;
+  const say = async (chat: number, text: string) => {
+    await fetch(url, { method: "POST", headers: { "x-telegram-bot-api-secret-token": secret }, body: JSON.stringify(update(chat, { text })) });
+    await new Promise((done) => setTimeout(done, 50));
+  };
+
+  await say(7, "check me");
+  assert.match(replies[1]!, /^verdict for case_/);
+  assert.equal(store.casesFor(user(7))[0]!.status, "decided");
+
+  await say(8, "delete me");
+  await say(8, "/forget");
+  finish();
+  await new Promise((done) => setTimeout(done, 50));
+  assert.equal(replies.filter((r) => r.startsWith("verdict")).length, 1);
+  checking.close();
+});
+
 test("shows the privacy notice and ignores groups", () => {
   assert.match(handle(update(6, { text: "/start" }), store, key)!.text, /\/forget/);
   const group = { update_id: ++next, message: { chat: { id: -9, type: "group" }, text: "hi" } };

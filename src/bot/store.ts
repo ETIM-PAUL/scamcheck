@@ -24,6 +24,15 @@ export function openStore(path: string) {
       db.prepare("INSERT INTO cases (id, user, chat_id, file_id, record) VALUES (?, ?, ?, ?, ?)")
         .run(record.id, user, chatId, fileId, JSON.stringify(Case.parse(record)));
     },
+    // False if the user deleted the case while it was being checked.
+    update: (record: Case) =>
+      db.prepare("UPDATE cases SET record = ? WHERE id = ?").run(JSON.stringify(Case.parse(record)), record.id).changes === 1,
+    // Has a phone number, account or wallet shown up in an earlier high risk case?
+    pastHighRisk: (value: string, exceptId: string) =>
+      db.prepare("SELECT record FROM cases WHERE id != ? AND instr(record, ?) > 0").all(exceptId, value).some((row) => {
+        const c = Case.parse(JSON.parse(String(row.record)));
+        return c.verdict?.risk === "high" && c.identifiers.some((i) => i.kind !== "domain" && i.value === value);
+      }),
     casesFor: (user: string): Case[] =>
       db.prepare("SELECT record FROM cases WHERE user = ?").all(user).map((row) => Case.parse(JSON.parse(String(row.record)))),
     forget: (user: string) => Number(db.prepare("DELETE FROM cases WHERE user = ?").run(user).changes),
