@@ -1,0 +1,61 @@
+{
+  "id": "case_sample_3",
+  "status": "decided",
+  "createdAt": "2026-12-28T09:00:00Z",
+  "identifiers": [
+    {
+      "kind": "domain",
+      "value": "shop.example.com"
+    }
+  ],
+  "screenshots": [],
+  "alerts": [],
+  "input": {
+    "type": "link",
+    "text": null,
+    "links": [
+      "https://shop.example.com"
+    ],
+    "language": "en"
+  },
+  "evidence": [
+    {
+      "id": "e1",
+      "kind": "domain_age",
+      "source": "rules",
+      "summary": "The domain has been registered for 9 years.",
+      "collectedAt": "2026-12-28T09:00:00Z"
+    },
+    {
+      "id": "e2",
+      "kind": "company_details",
+      "source": "firecrawl",
+      "summary": "The page lists a company address and contact details.",
+      "url": "https://shop.example.com",
+      "collectedAt": "2026-12-28T09:00:00Z"
+    }
+  ],
+  "verdict": {
+    "risk": "no_warning_signs",
+    "ruleScore": 5,
+    "modelScore": 10,
+    "reasons": [
+      {
+        "text": "The website is long established and shows company details.",
+        "evidenceIds": [
+          "e1",
+          "e2"
+        ]
+      }
+    ],
+    "checked": [
+      "Domain age",
+      "Company details",
+      "Redirects"
+    ],
+    "nextSteps": [
+      "Pay only through a method that lets you dispute the charge."
+    ],
+    "decidedAt": "2026-12-28T09:00:00Z"
+  }
+}

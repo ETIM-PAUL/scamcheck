@@ -1,0 +1,90 @@
+{
+  "id": "case_sample_1",
+  "status": "decided",
+  "createdAt": "2026-12-28T09:00:00Z",
+  "identifiers": [
+    {
+      "kind": "domain",
+      "value": "examplebank-verify.test"
+    }
+  ],
+  "screenshots": [
+    {
+      "id": "s1",
+      "file": "screenshots/case_sample_1/1.png",
+      "caption": "A copy of a bank sign-in page.",
+      "asksFor": [
+        "password"
+      ],
+      "takenAt": "2026-12-28T09:00:00Z"
+    },
+    {
+      "id": "s2",
+      "file": "screenshots/case_sample_1/2.png",
+      "caption": "The next page asks for your PIN and one-time code.",
+      "asksFor": [
+        "pin",
+        "otp"
+      ],
+      "takenAt": "2026-12-28T09:00:00Z"
+    }
+  ],
+  "alerts": [],
+  "input": {
+    "type": "link",
+    "text": "Your account is blocked. Verify now: http://examplebank-verify.test/login",
+    "links": [
+      "http://examplebank-verify.test/login"
+    ],
+    "language": "en"
+  },
+  "evidence": [
+    {
+      "id": "e1",
+      "kind": "domain_age",
+      "source": "rules",
+      "summary": "The domain was registered 3 days ago.",
+      "collectedAt": "2026-12-28T09:00:00Z"
+    },
+    {
+      "id": "e2",
+      "kind": "lookalike_name",
+      "source": "rules",
+      "summary": "The name imitates Example Bank.",
+      "collectedAt": "2026-12-28T09:00:00Z"
+    },
+    {
+      "id": "e3",
+      "kind": "page_request",
+      "source": "browser",
+      "summary": "The page asks for a PIN and a one-time code.",
+      "url": "http://examplebank-verify.test/login",
+      "collectedAt": "2026-12-28T09:00:00Z"
+    }
+  ],
+  "verdict": {
+    "risk": "high",
+    "ruleScore": 90,
+    "modelScore": 95,
+    "reasons": [
+      {
+        "text": "A new website is imitating a bank and asking for your PIN.",
+        "evidenceIds": [
+          "e1",
+          "e2",
+          "e3"
+        ]
+      }
+    ],
+    "checked": [
+      "Domain age",
+      "Name similarity",
+      "What the page asks for"
+    ],
+    "nextSteps": [
+      "Do not enter any details.",
+      "Contact your bank using the number on its official website."
+    ],
+    "decidedAt": "2026-12-28T09:00:00Z"
+  }
+}

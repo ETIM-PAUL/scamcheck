@@ -1,0 +1,73 @@
+{
+  "id": "case_sample_5",
+  "status": "open",
+  "createdAt": "2026-12-28T09:00:00Z",
+  "identifiers": [
+    {
+      "kind": "domain",
+      "value": "airdrop-gift.test"
+    },
+    {
+      "kind": "wallet",
+      "value": "hmac-sha256:sample-only"
+    }
+  ],
+  "screenshots": [],
+  "alerts": [
+    {
+      "id": "a1",
+      "reason": "moved",
+      "text": "The airdrop scam you reported has moved to a new website.",
+      "createdAt": "2026-12-29T09:00:00Z",
+      "sentAt": null
+    }
+  ],
+  "input": {
+    "type": "link",
+    "text": "Free token airdrop: http://airdrop-gift.test",
+    "links": [
+      "http://airdrop-gift.test"
+    ],
+    "language": "en"
+  },
+  "evidence": [
+    {
+      "id": "e1",
+      "kind": "token_approval",
+      "source": "wallet",
+      "summary": "The page requests unlimited permission to spend a token.",
+      "url": "http://airdrop-gift.test",
+      "collectedAt": "2026-12-28T09:00:00Z"
+    },
+    {
+      "id": "e2",
+      "kind": "redirect",
+      "source": "browser",
+      "summary": "The link now sends visitors to a different domain.",
+      "url": "http://airdrop-bonus.test",
+      "collectedAt": "2026-12-28T09:00:00Z"
+    }
+  ],
+  "verdict": {
+    "risk": "high",
+    "ruleScore": 85,
+    "modelScore": 90,
+    "reasons": [
+      {
+        "text": "Approving this would let someone else take all of that token.",
+        "evidenceIds": [
+          "e1"
+        ]
+      }
+    ],
+    "checked": [
+      "Token approval request",
+      "Redirects"
+    ],
+    "nextSteps": [
+      "Do not approve the request.",
+      "If you already approved it, revoke the approval."
+    ],
+    "decidedAt": "2026-12-28T09:00:00Z"
+  }
+}

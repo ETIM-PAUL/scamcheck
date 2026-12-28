@@ -1,0 +1,52 @@
+{
+  "id": "case_sample_4",
+  "status": "decided",
+  "createdAt": "2026-12-28T09:00:00Z",
+  "identifiers": [
+    {
+      "kind": "domain",
+      "value": "parcel-claim.test"
+    }
+  ],
+  "screenshots": [],
+  "alerts": [],
+  "input": {
+    "type": "link",
+    "text": "Claim your parcel",
+    "links": [
+      "http://parcel-claim.test/x1"
+    ],
+    "language": "en"
+  },
+  "evidence": [
+    {
+      "id": "e1",
+      "kind": "visit_failed",
+      "source": "browser",
+      "summary": "The page did not load within 30 seconds.",
+      "url": "http://parcel-claim.test/x1",
+      "collectedAt": "2026-12-28T09:00:00Z"
+    }
+  ],
+  "verdict": {
+    "risk": "not_enough_information",
+    "ruleScore": null,
+    "modelScore": null,
+    "reasons": [
+      {
+        "text": "The page could not be opened.",
+        "evidenceIds": [
+          "e1"
+        ]
+      }
+    ],
+    "checked": [
+      "Page visit"
+    ],
+    "nextSteps": [
+      "Do not enter details if the page loads later.",
+      "Send the link again to recheck it."
+    ],
+    "decidedAt": "2026-12-28T09:00:00Z"
+  }
+}
