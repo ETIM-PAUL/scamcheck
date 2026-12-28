@@ -1,0 +1,104 @@
+// Turns one Telegram update into at most one reply, opening a case when there is something to check.
+import { randomUUID } from "node:crypto";
+import type { Case, Identifier } from "../schema.js";
+import { isSecret } from "../wallet/explain.js";
+import { cleanLink, hash, redact } from "./redact.js";
+import type { Store } from "./store.js";
+
+type Entity = { type: string; offset: number; length: number; url?: string };
+export type Update = {
+  update_id: number;
+  message?: {
+    chat: { id: number; type: string };
+    text?: string;
+    caption?: string;
+    entities?: Entity[];
+    caption_entities?: Entity[];
+    photo?: { file_id: string }[];
+    document?: { file_id: string; mime_type?: string };
+    voice?: unknown;
+  };
+};
+export type Reply = { chatId: number; text: string };
+
+export const PER_MINUTE = 5;
+export const PER_DAY = 30;
+
+export const PRIVACY = `Privacy
+- I save what you send so I can check it and warn you if it changes.
+- I remove phone numbers, account and card numbers, emails and codes before saving. Names may remain.
+- Links and text may be sent to web search and AI services to be checked.
+- Send /forget to delete your cases.
+Never send me a PIN, password, one-time code or recovery phrase.`;
+
+const WELCOME = `Forward me a suspicious message, link or screenshot and I will open a case.\n\n${PRIVACY}`;
+
+export function handle(update: Update, store: Store, key: string, now = Date.now()): Reply | null {
+  const message = update.message;
+  // Private chats only: a case must belong to one person.
+  if (!message || message.chat.type !== "private" || !store.firstDelivery(update.update_id)) return null;
+  const chatId = message.chat.id;
+  const user = hash(String(chatId), key);
+  const reply = (text: string): Reply => ({ chatId, text });
+  const raw = message.text ?? message.caption ?? "";
+  const command = raw.trim().split(/[\s@]/)[0];
+
+  // Deleting your data is never rate limited.
+  if (command === "/forget") {
+    const n = store.forget(user);
+    return reply(n ? `Deleted ${n} case${n === 1 ? "" : "s"}.` : "I have no cases saved for you.");
+  }
+
+  const sent = store.hit(user, now);
+  if (sent.minute > PER_MINUTE || sent.day > PER_DAY) {
+    // Say so once, then stay quiet, so a flood does not get a flood back.
+    if (sent.minute !== PER_MINUTE + 1 && sent.day !== PER_DAY + 1) return null;
+    return reply(sent.day > PER_DAY ? "You have reached today's limit. Please try again tomorrow." : "Too many messages. Please wait a minute.");
+  }
+
+  if (command === "/start" || command === "/help") return reply(WELCOME);
+  if (command === "/privacy") return reply(PRIVACY);
+  if (isSecret(raw)) {
+    return reply("That looks like a private key or recovery phrase, so I have not saved it. Delete your message and never share it. If you gave it to a website, move your funds to a new wallet now.");
+  }
+
+  const fileId =
+    message.photo?.at(-1)?.file_id ??
+    (message.document?.mime_type?.startsWith("image/") ? message.document.file_id : null);
+  if (!raw.trim() && !fileId) {
+    return reply(message.voice ? "I cannot listen to voice notes yet. Please type or forward the message." : "Send me a message, link or screenshot to check.");
+  }
+
+  // Entities also carry links hidden behind other words.
+  const entities = message.entities ?? message.caption_entities ?? [];
+  const found = entities.flatMap((e) =>
+    e.type === "text_link" && e.url ? [e.url] : e.type === "url" ? [raw.slice(e.offset, e.offset + e.length)] : [],
+  );
+  const links = [...new Set(found.map(cleanLink).filter((l) => l !== null))];
+
+  // Take links out before redacting, so digits inside a link do not count as phone numbers.
+  let text = raw;
+  const typed = entities.filter((e) => e.type === "url").sort((a, b) => b.offset - a.offset);
+  for (const e of typed) text = text.slice(0, e.offset) + "[link]" + text.slice(e.offset + e.length);
+  const clean = redact(text, key);
+  const domains: Identifier[] = [...new Set(links.map((l) => new URL(l).hostname))].map((value) => ({ kind: "domain", value }));
+
+  const record: Case = {
+    id: `case_${randomUUID().slice(0, 8)}`,
+    status: "open",
+    createdAt: new Date(now).toISOString(),
+    input: {
+      type: fileId ? "screenshot" : links.length && text.trim() === "[link]" ? "link" : "text",
+      text: clean.text.trim() || null,
+      links,
+      language: "en",
+    },
+    identifiers: [...clean.identifiers, ...domains],
+    evidence: [],
+    screenshots: [],
+    verdict: null,
+    alerts: [],
+  };
+  store.save(user, chatId, fileId, record);
+  return reply(`I have saved this as ${record.id}. I have not checked it yet, so do not pay, sign in or share any code because of it.`);
+}

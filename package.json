@@ -9,7 +9,8 @@
     "build": "tsc",
     "test": "tsc && node --test \"dist/test/**/*.test.js\"",
     "visit": "tsc && node dist/src/browser/cli.js",
-    "wallet": "tsc && node dist/src/wallet/cli.js"
+    "wallet": "tsc && node dist/src/wallet/cli.js",
+    "bot": "tsc && node --env-file-if-exists=.env dist/src/bot/main.js"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

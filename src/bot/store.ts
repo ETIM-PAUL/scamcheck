@@ -1,0 +1,34 @@
+import { DatabaseSync } from "node:sqlite";
+import { Case } from "../schema.js";
+
+export function openStore(path: string) {
+  const db = new DatabaseSync(path);
+  db.exec(`
+    PRAGMA secure_delete = ON;
+    CREATE TABLE IF NOT EXISTS cases (id TEXT PRIMARY KEY, user TEXT NOT NULL, chat_id INTEGER NOT NULL, file_id TEXT, record TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS hits (user TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS updates (id INTEGER PRIMARY KEY);
+  `);
+  return {
+    // False if Telegram has delivered this update before.
+    firstDelivery: (updateId: number) =>
+      db.prepare("INSERT OR IGNORE INTO updates (id) VALUES (?)").run(updateId).changes === 1,
+    // Counts this message and returns how many the user sent in the last minute and day.
+    hit(user: string, now: number) {
+      db.prepare("DELETE FROM hits WHERE at <= ?").run(now - 86_400_000);
+      db.prepare("INSERT INTO hits (user, at) VALUES (?, ?)").run(user, now);
+      const count = db.prepare("SELECT count(*) AS n FROM hits WHERE user = ? AND at > ?");
+      return { minute: Number(count.get(user, now - 60_000)!.n), day: Number(count.get(user, now - 86_400_000)!.n) };
+    },
+    save(user: string, chatId: number, fileId: string | null, record: Case) {
+      db.prepare("INSERT INTO cases (id, user, chat_id, file_id, record) VALUES (?, ?, ?, ?, ?)")
+        .run(record.id, user, chatId, fileId, JSON.stringify(Case.parse(record)));
+    },
+    casesFor: (user: string): Case[] =>
+      db.prepare("SELECT record FROM cases WHERE user = ?").all(user).map((row) => Case.parse(JSON.parse(String(row.record)))),
+    forget: (user: string) => Number(db.prepare("DELETE FROM cases WHERE user = ?").run(user).changes),
+    close: () => db.close(),
+  };
+}
+
+export type Store = ReturnType<typeof openStore>;

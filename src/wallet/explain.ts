@@ -176,11 +176,19 @@ export function explainTypedData(request: unknown): Finding {
   }
 }
 
+// A private key or recovery phrase. These must never be stored or repeated.
+export function isSecret(text: string): boolean {
+  const words = text.trim().split(/\s+/);
+  return (
+    /^(0x)?[0-9a-fA-F]{64}$/.test(text.trim()) ||
+    ([12, 15, 18, 21, 24].includes(words.length) && words.every((w) => english.includes(w.toLowerCase())))
+  );
+}
+
 // Takes whatever a person pastes.
 export function explain(input: string, token: Token = {}): Finding {
   const text = input.trim();
-  const words = text.split(/\s+/);
-  if (/^(0x)?[0-9a-fA-F]{64}$/.test(text) || ([12, 15, 18, 21, 24].includes(words.length) && words.every((w) => english.includes(w.toLowerCase())))) {
+  if (isSecret(text)) {
     return unknown("This looks like a private key or recovery phrase. Never share it with anyone, including this bot. If you already gave it to a website, move your funds to a new wallet now.");
   }
   if (text.startsWith("{")) {
