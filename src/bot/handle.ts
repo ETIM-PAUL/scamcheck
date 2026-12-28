@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { Case, Identifier } from "../schema.js";
 import { isSecret } from "../wallet/explain.js";
+import { draftReport, methodIn, saysTheyPaid, urgentSteps, type Method } from "./paid.js";
 import { cleanLink, hash, redact } from "./redact.js";
 import type { Store } from "./store.js";
 
@@ -10,6 +11,7 @@ export type Update = {
   update_id: number;
   message?: {
     chat: { id: number; type: string };
+    forward_origin?: unknown;
     text?: string;
     caption?: string;
     entities?: Entity[];
@@ -20,7 +22,7 @@ export type Update = {
   };
 };
 // `check` is set when there is a case to look into after replying.
-export type Reply = { chatId: number; text: string; check?: Case };
+export type Reply = { chatId: number; text: string; check?: Case; followUp?: string };
 
 export const PER_MINUTE = 5;
 export const PER_DAY = 30;
@@ -30,6 +32,7 @@ export const PRIVACY = `Privacy
 - I remove phone numbers, account and card numbers, emails and codes before saving. Names may remain.
 - Links and text may be sent to web search and AI services to be checked.
 - Send /forget to delete your cases.
+- Send /paid if you have already paid or shared details.
 Never send me a PIN, password, one-time code or recovery phrase.`;
 
 const WELCOME = `Forward me a suspicious message, link or screenshot and I will open a case.\n\n${PRIVACY}`;
@@ -48,6 +51,16 @@ export function handle(update: Update, store: Store, key: string, now = Date.now
   if (command === "/forget") {
     const n = store.forget(user);
     return reply(n ? `Deleted ${n} case${n === 1 ? "" : "s"}.` : "I have no cases saved for you.");
+  }
+
+  // Urgent help comes before the rate limit, and before anything that could be slow.
+  const chosen = /^\/(bank|card|crypto|password)$/.exec(command ?? "")?.[1] as Method | undefined;
+  if (chosen || command === "/paid" || (!message.forward_origin && saysTheyPaid(raw))) {
+    const method = chosen ?? methodIn(raw);
+    return {
+      ...reply(urgentSteps(method, raw)),
+      ...(method && { followUp: draftReport(method, store.casesFor(user).at(-1)) }),
+    };
   }
 
   const sent = store.hit(user, now);

@@ -11,7 +11,7 @@ export const SUSPICIOUS = 35;
 const DEADLINE_MS = 80_000; // the plan allows 90 seconds
 
 const NEXT_STEPS: Record<Risk, string[]> = {
-  high: ["Do not pay, sign in or enter any code.", "If it names a company, contact them using details from their official website.", "If you already paid or shared details, contact your bank now."],
+  high: ["Do not pay, sign in or enter any code.", "If it names a company, contact them using details from their official website.", "If you already paid or shared details, send /paid now."],
   suspicious: ["Do not pay or share details until you have confirmed who sent this.", "Contact the company using details from its official website."],
   no_warning_signs: ["Still check who you are dealing with before you pay or sign in."],
   not_enough_information: ["Treat it with care until it can be checked.", "Send the link or the message text if you have it."],

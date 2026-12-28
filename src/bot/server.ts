@@ -21,6 +21,7 @@ export type BotOptions = {
 export function createBot({ store, secret, key, send, investigate, sendPhotos }: BotOptions) {
   async function respond(reply: Reply) {
     await send(reply);
+    if (reply.followUp) await send({ chatId: reply.chatId, text: reply.followUp });
     if (!reply.check || !investigate) return;
     const { record, text, images = [] } = await investigate(reply.check);
     // Nothing is sent or kept about a case the user has since deleted.
