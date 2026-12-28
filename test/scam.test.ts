@@ -11,7 +11,7 @@ import { liveSources, type Sources, type Visit } from "../src/scam/sources.js";
 
 const key = "k".repeat(32);
 const page = (over: Partial<Visit> = {}): Visit => ({
-  url: "", finalUrl: null, redirects: [], title: "Shop", text: "Welcome", fields: [], shots: [{ image: "aGk=", asks: [], caption: "This is the page the link opens." }], blocked: [], downloads: [], error: null, ...over,
+  url: "", finalUrl: null, redirects: [], title: "Shop", text: "Welcome", fields: [], design: [], shots: [{ image: "aGk=", asks: [], caption: "This is the page the link opens." }], blocked: [], downloads: [], error: null, ...over,
 });
 const sources = (over: Partial<Sources> = {}): Sources => ({
   visit: async () => page(),

@@ -1,0 +1,21 @@
+name: Daily recheck
+on:
+  schedule:
+    - cron: "0 7 * * *" # 8am in Lagos
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  recheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake the Sprite and recheck open cases
+        env:
+          RECHECK_URL: ${{ vars.RECHECK_URL }}
+          RECHECK_SECRET: ${{ secrets.RECHECK_SECRET }}
+        run: |
+          out=$(curl --fail-with-body --silent --show-error --max-time 900 --retry 3 --retry-connrefused \
+            -X POST -H "Authorization: Bearer $RECHECK_SECRET" "$RECHECK_URL")
+          echo "$out"
+          [[ "$out" != *failed* ]]

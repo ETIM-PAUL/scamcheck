@@ -1,6 +1,8 @@
 // `node main.js` runs the bot. `node main.js set-webhook <public url>` points Telegram at it.
 import { createBot } from "./server.js";
 import { openStore } from "./store.js";
+import { QUIET_DAYS, recheck, worthWatching } from "../recheck/run.js";
+import { snapshotOf } from "../recheck/snapshot.js";
 import { sendPhotos, telegram } from "./telegram.js";
 import { check, formatVerdict } from "../scam/check.js";
 import { liveSources } from "../scam/sources.js";
@@ -25,16 +27,25 @@ if (command === "set-webhook") {
 } else {
   const store = openStore(process.env.DATABASE_PATH ?? "scamcheck.db");
   const key = required("IDENTIFIER_KEY");
+  const send = (chatId: number, text: string) =>
+    telegram("sendMessage", { chat_id: chatId, text, link_preview_options: { is_disabled: true } });
   const bot = createBot({
     store,
     secret,
     key,
     sendPhotos,
     investigate: async (opened) => {
-      const { record, screenshots } = await check(opened, liveSources, { key, pastHighRisk: (value) => store.pastHighRisk(value, opened.id) });
-      return { record, text: formatVerdict(record), images: screenshots };
+      const { record, screenshots, visit } = await check(opened, liveSources, { key, pastHighRisk: (value) => store.pastHighRisk(value, opened.id) });
+      const watch = worthWatching(record) && visit !== null;
+      // What it looks like today is what tomorrow is compared with.
+      if (watch) store.saveWatch(record.id, [snapshotOf(visit)], Date.now());
+      const later = watch ? `\n\nI will check this link daily and tell you if it changes. I stop after ${QUIET_DAYS} days without a change.` : "";
+      return { record, text: formatVerdict(record) + later, images: screenshots };
     },
-    send: ({ chatId, text }) => telegram("sendMessage", { chat_id: chatId, text, link_preview_options: { is_disabled: true } }),
+    send: ({ chatId, text }) => send(chatId, text),
+    ...(process.env.RECHECK_SECRET && {
+      daily: { secret: required("RECHECK_SECRET"), run: () => recheck({ store, sources: liveSources, send, key }) },
+    }),
   });
   const port = Number(process.env.PORT ?? 8080);
   bot.listen(port, () => console.log(`ScamCheck bot listening on ${port}`));

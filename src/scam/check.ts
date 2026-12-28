@@ -27,7 +27,7 @@ export async function check(
   record: Case,
   sources: Sources,
   { key, pastHighRisk = () => false, deadlineMs = DEADLINE_MS }: { key: string; pastHighRisk?: (value: string) => boolean; deadlineMs?: number },
-): Promise<{ record: Case; screenshots: string[] }> {
+): Promise<{ record: Case; screenshots: string[]; visit: Visit | null }> {
   const started = Date.now();
   const left = () => Math.max(1, deadlineMs - (Date.now() - started));
   const tried = async <T>(work: () => Promise<T>, limit = left()): Promise<T | null> => {
@@ -146,6 +146,7 @@ export async function check(
       },
     },
     screenshots: images,
+    visit,
   };
 }
 

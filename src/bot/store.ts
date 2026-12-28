@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Case } from "../schema.js";
+import type { Snapshot } from "../recheck/snapshot.js";
 
 // Screenshots are kept beside the database, one folder per case.
 export function openStore(path: string, files = join(dirname(path), "screenshots")) {
@@ -11,6 +12,7 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
     CREATE TABLE IF NOT EXISTS cases (id TEXT PRIMARY KEY, user TEXT NOT NULL, chat_id INTEGER NOT NULL, file_id TEXT, record TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS hits (user TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS updates (id INTEGER PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS watch (case_id TEXT PRIMARY KEY, seen TEXT NOT NULL, changed_at INTEGER NOT NULL);
   `);
   return {
     // False if Telegram has delivered this update before.
@@ -41,11 +43,32 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
       mkdirSync(join(files, caseId), { recursive: true });
       images.forEach((image, i) => writeFileSync(join(files, caseId, `${i + 1}.png`), Buffer.from(image, "base64")));
     },
+    saveWatch(caseId: string, seen: Snapshot[], changedAt: number) {
+      db.prepare("INSERT OR REPLACE INTO watch (case_id, seen, changed_at) VALUES (?, ?, ?)").run(caseId, JSON.stringify(seen), changedAt);
+    },
+    // Open cases with a link and a risky verdict, those waiting longest for a change last.
+    watched(limit: number) {
+      return db.prepare(`
+        SELECT c.chat_id, c.record, w.seen, w.changed_at FROM cases c LEFT JOIN watch w ON w.case_id = c.id
+        WHERE json_extract(c.record, '$.status') = 'decided'
+          AND json_extract(c.record, '$.verdict.risk') IN ('high', 'suspicious')
+          AND json_array_length(c.record, '$.input.links') > 0
+        ORDER BY coalesce(w.changed_at, 9e15) DESC LIMIT ?`).all(limit).map((row) => {
+        const record = Case.parse(JSON.parse(String(row.record)));
+        return {
+          chatId: Number(row.chat_id),
+          record,
+          seen: (row.seen ? JSON.parse(String(row.seen)) : []) as Snapshot[],
+          changedAt: row.changed_at ? Number(row.changed_at) : Date.parse(record.createdAt),
+        };
+      });
+    },
     casesFor: (user: string): Case[] =>
       db.prepare("SELECT record FROM cases WHERE user = ?").all(user).map((row) => Case.parse(JSON.parse(String(row.record)))),
     forget(user: string) {
       for (const row of db.prepare("SELECT id FROM cases WHERE user = ?").all(user)) {
         rmSync(join(files, String(row.id)), { recursive: true, force: true });
+        db.prepare("DELETE FROM watch WHERE case_id = ?").run(String(row.id));
       }
       return Number(db.prepare("DELETE FROM cases WHERE user = ?").run(user).changes);
     },

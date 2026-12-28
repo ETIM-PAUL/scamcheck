@@ -13,6 +13,7 @@ export type VisitResult = {
   title: string;
   text: string;
   fields: Field[];
+  design: string[]; // which elements and styles the first page is built from
   shots: Shot[];
   blocked: string[];
   downloads: string[];
@@ -23,7 +24,7 @@ export type VisitOptions = GuardOptions & { timeoutMs?: number };
 
 export async function visit(url: string, { timeoutMs = 30_000, ...guardOptions }: VisitOptions = {}): Promise<VisitResult> {
   const result: VisitResult = {
-    url, finalUrl: null, redirects: [], title: "", text: "", fields: [],
+    url, finalUrl: null, redirects: [], title: "", text: "", fields: [], design: [],
     shots: [], blocked: [], downloads: [], error: null,
   };
   if (!["http:", "https:"].includes(URL.parse(url)?.protocol ?? "")) {
@@ -69,6 +70,9 @@ export async function visit(url: string, { timeoutMs = 30_000, ...guardOptions }
     await page.waitForTimeout(1500); // let scripts redirect or draw
     result.finalUrl = page.url();
     result.title = (await page.title()).slice(0, 300);
+    result.design = await page.locator("body *").evaluateAll((elements) =>
+      [...new Set(elements.slice(0, 3000).map((el) => `${el.tagName}.${el.getAttribute("class") ?? ""}`.slice(0, 80)))].slice(0, 500),
+    );
     await showTheTrap(context, page, result.shots, result);
   };
 

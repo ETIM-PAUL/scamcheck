@@ -16,9 +16,29 @@ export type BotOptions = {
   // Looks into a saved case and returns it with a verdict, plus what to send back.
   investigate?: (record: Case) => Promise<{ record: Case; text: string; images?: string[] }>;
   sendPhotos?: (chatId: number, photos: Photo[]) => Promise<void>;
+  // The daily job. It runs only for a caller that holds its secret.
+  daily?: { secret: string; run: () => Promise<object> };
 };
 
-export function createBot({ store, secret, key, send, investigate, sendPhotos }: BotOptions) {
+export function createBot({ store, secret, key, send, investigate, sendPhotos, daily }: BotOptions) {
+  let checking = false;
+
+  // The Sprite may pause once a request ends, so this one stays open until the work is done.
+  async function runDaily(res: http.ServerResponse) {
+    checking = true;
+    res.writeHead(200, { "content-type": "text/plain" });
+    const alive = setInterval(() => res.write("."), 10_000);
+    try {
+      res.end(`\n${JSON.stringify(await daily!.run())}\n`);
+    } catch (error) {
+      console.error("recheck failed:", error instanceof Error ? error.message : "unknown");
+      res.end("\nfailed\n");
+    } finally {
+      clearInterval(alive);
+      checking = false;
+    }
+  }
+
   async function respond(reply: Reply) {
     await send(reply);
     if (reply.followUp) await send({ chatId: reply.chatId, text: reply.followUp });
@@ -38,6 +58,10 @@ export function createBot({ store, secret, key, send, investigate, sendPhotos }:
   return http.createServer((req, res) => {
     const end = (status: number) => void res.writeHead(status).end();
     if (req.method === "GET" && req.url === "/health") return end(200);
+    if (req.method === "POST" && req.url === "/recheck" && daily) {
+      if (!timingSafeEqual(digest(req.headers.authorization ?? ""), digest(`Bearer ${daily.secret}`))) return end(401);
+      return checking ? end(409) : void runDaily(res);
+    }
     if (req.method !== "POST" || req.url !== "/telegram") return end(404);
     // Checked before the body is read: only Telegram knows this value.
     const given = String(req.headers["x-telegram-bot-api-secret-token"] ?? "");
