@@ -6,7 +6,7 @@ import { Case } from "../src/schema.js";
 import { createBrowserService } from "../src/browser/server.js";
 import { check, formatVerdict } from "../src/scam/check.js";
 import { evaluate } from "../src/scam/evaluate.js";
-import { nameSignals } from "../src/scam/rules.js";
+import { askedFor, nameSignals } from "../src/scam/rules.js";
 import { liveSources, type Sources, type Visit } from "../src/scam/sources.js";
 
 const key = "k".repeat(32);
@@ -129,4 +129,12 @@ test("asks OpenAI for a structured answer and rejects refusals or cut-offs", asy
   await assert.rejects(liveSources.model("x"), /no answer/);
   reply = message({ type: "output_text", text: '{"score"' }, "incomplete");
   await assert.rejects(liveSources.model("x"), /incomplete/);
+});
+
+test("a one-time donation choice is not a one-time code", () => {
+  const box = { type: "text", name: "", placeholder: "", autocomplete: "", label: "" };
+  assert.deepEqual(askedFor([{ ...box, type: "radio", name: "frequency", label: "One-time" }, { ...box, label: "One-time gift amount" }]), []);
+  for (const over of [{ name: "otp_code" }, { autocomplete: "one-time-code" }, { label: "One-time password" }, { placeholder: "Verification code" }]) {
+    assert.deepEqual(askedFor([{ ...box, ...over }]), ["otp"], JSON.stringify(over));
+  }
 });

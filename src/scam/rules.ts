@@ -49,12 +49,14 @@ export function ageSignal(days: number | null, domain: string): Signal[] {
 export function askedFor(fields: Field[]): Asks[] {
   const patterns: [Asks, RegExp][] = [
     ["seed_phrase", /seed|recovery phrase|secret phrase|mnemonic|private key/],
-    ["otp", /otp|one.?time|verification code/],
+    ["otp", /(^|[^a-z])otp([^a-z]|$)|one.?time.?(code|password|passcode|pin)|verification.?code/],
     ["pin", /(^|[^a-z])pin([^a-z]|$)/],
     ["card", /card.?(number|no)|cc-number|cc-csc|cvv|cvc/],
-    ["password", /password|passcode/],
+    ["password", /(?<!one.?time.?)(password|passcode)/],
   ];
-  const texts = fields.map((f) => `${f.type} ${f.name} ${f.placeholder} ${f.autocomplete} ${f.label}`.toLowerCase());
+  // Only boxes a person types into: a "one-time" donation choice is not a request for a code.
+  const typed = fields.filter((f) => !/^(radio|checkbox|button|submit|reset|hidden|image|range|color|file|select-one|select-multiple)$/.test(f.type));
+  const texts = typed.map((f) => `${f.type} ${f.name} ${f.placeholder} ${f.autocomplete} ${f.label}`.toLowerCase());
   return patterns.filter(([, pattern]) => texts.some((t) => pattern.test(t))).map(([asks]) => asks);
 }
 
