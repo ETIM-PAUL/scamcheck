@@ -2,7 +2,7 @@
 // the higher one wins, so a page that fools the model cannot lower the rules' score.
 import { getDomain } from "tldts";
 import type { Case, Evidence, Risk, Screenshot, Verdict } from "../schema.js";
-import { redact } from "../bot/redact.js";
+import { hash, redact } from "../bot/redact.js";
 import { ageSignal, askedFor, injectionSignals, nameSignals, requestSignals, textSignals, type Signal } from "./rules.js";
 import type { Sources, Visit } from "./sources.js";
 
@@ -97,6 +97,15 @@ export async function check(
     }
   }
 
+  // Numbers and wallets printed on the page, and how it is built, help find its relatives.
+  const identifiers = [...record.identifiers];
+  if (visit) {
+    identifiers.push(...redact(visit.text, key).identifiers.filter((i) => i.kind === "phone" || i.kind === "wallet"));
+    // Too few parts to tell one page from another.
+    if (visit.design.length >= 10) identifiers.push({ kind: "page_design", value: hash([...visit.design].sort().join(), key) });
+  }
+  const unique = [...new Map(identifiers.map((i) => [`${i.kind}:${i.value}`, i])).values()];
+
   const known = record.identifiers.filter((i) => pastHighRisk(i.value));
   if (known.length) signals.push({ kind: "past_case", source: "database", summary: "An earlier high risk case used the same details.", weight: 45 });
   if (record.identifiers.length) checked.push("Earlier cases");
@@ -136,6 +145,7 @@ export async function check(
   return {
     record: {
       ...record,
+      identifiers: unique,
       status: "decided",
       evidence,
       screenshots,

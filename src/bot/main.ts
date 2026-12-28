@@ -1,10 +1,9 @@
 // `node main.js` runs the bot. `node main.js set-webhook <public url>` points Telegram at it.
 import { createBot } from "./server.js";
 import { openStore } from "./store.js";
-import { QUIET_DAYS, recheck, worthWatching } from "../recheck/run.js";
-import { snapshotOf } from "../recheck/snapshot.js";
+import { investigate } from "./investigate.js";
+import { recheck } from "../recheck/run.js";
 import { sendPhotos, telegram } from "./telegram.js";
-import { check, formatVerdict } from "../scam/check.js";
 import { liveSources } from "../scam/sources.js";
 
 function required(name: string): string {
@@ -34,14 +33,7 @@ if (command === "set-webhook") {
     secret,
     key,
     sendPhotos,
-    investigate: async (opened) => {
-      const { record, screenshots, visit } = await check(opened, liveSources, { key, pastHighRisk: (value) => store.pastHighRisk(value, opened.id) });
-      const watch = worthWatching(record) && visit !== null;
-      // What it looks like today is what tomorrow is compared with.
-      if (watch) store.saveWatch(record.id, [snapshotOf(visit)], Date.now());
-      const later = watch ? `\n\nI will check this link daily and tell you if it changes. I stop after ${QUIET_DAYS} days without a change.` : "";
-      return { record, text: formatVerdict(record) + later, images: screenshots };
-    },
+    investigate: (opened) => investigate(opened, store, liveSources, key),
     send: ({ chatId, text }) => send(chatId, text),
     ...(process.env.RECHECK_SECRET && {
       daily: { secret: required("RECHECK_SECRET"), run: () => recheck({ store, sources: liveSources, send, key }) },

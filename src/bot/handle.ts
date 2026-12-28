@@ -95,6 +95,9 @@ export function handle(update: Update, store: Store, key: string, now = Date.now
   const typed = entities.filter((e) => e.type === "url").sort((a, b) => b.offset - a.offset);
   for (const e of typed) text = text.slice(0, e.offset) + "[link]" + text.slice(e.offset + e.length);
   const clean = redact(text, key);
+  // A WhatsApp link carries the number it messages.
+  const numbers = links.flatMap((l) => /^https:\/\/(?:wa\.me\/|api\.whatsapp\.com\/send\?phone=)\+?(\d{8,15})/.exec(l)?.[1] ?? []);
+  const chats = numbers.flatMap((n) => redact(`+${n}`, key).identifiers);
   const domains: Identifier[] = [...new Set(links.map((l) => new URL(l).hostname))].map((value) => ({ kind: "domain", value }));
 
   const record: Case = {
@@ -107,7 +110,7 @@ export function handle(update: Update, store: Store, key: string, now = Date.now
       links,
       language: "en",
     },
-    identifiers: [...clean.identifiers, ...domains],
+    identifiers: [...clean.identifiers, ...chats, ...domains],
     evidence: [],
     screenshots: [],
     verdict: null,

@@ -36,7 +36,8 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
     pastHighRisk: (value: string, exceptId: string) =>
       db.prepare("SELECT record FROM cases WHERE id != ? AND instr(record, ?) > 0").all(exceptId, value).some((row) => {
         const c = Case.parse(JSON.parse(String(row.record)));
-        return c.verdict?.risk === "high" && c.identifiers.some((i) => i.kind !== "domain" && i.value === value);
+        // Websites and page designs are weaker: they are reported by the family tree but add no score.
+        return c.verdict?.risk === "high" && c.identifiers.some((i) => !["domain", "page_design"].includes(i.kind) && i.value === value);
       }),
     saveImages(caseId: string, images: string[]) {
       if (!images.length) return;
@@ -63,6 +64,9 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
         };
       });
     },
+    riskyCases: (): Case[] =>
+      db.prepare("SELECT record FROM cases WHERE json_extract(record, '$.verdict.risk') IN ('high', 'suspicious')")
+        .all().map((row) => Case.parse(JSON.parse(String(row.record)))),
     casesFor: (user: string): Case[] =>
       db.prepare("SELECT record FROM cases WHERE user = ?").all(user).map((row) => Case.parse(JSON.parse(String(row.record)))),
     forget(user: string) {
