@@ -33,6 +33,8 @@ if (command === "set-webhook") {
     secret,
     key,
     sendPhotos,
+    admin: Number(process.env.ADMIN_CHAT_ID) || undefined,
+    botName: process.env.BOT_NAME,
     investigate: (opened) => investigate(opened, store, liveSources, key),
     send: ({ chatId, text }) => send(chatId, text),
     ...(process.env.RECHECK_SECRET && {

@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { Case, Identifier } from "../schema.js";
 import { isSecret } from "../wallet/explain.js";
+import { dispute, review, type Answer } from "../naughty/review.js";
 import { draftReport, methodIn, saysTheyPaid, urgentSteps, type Method } from "./paid.js";
 import { cleanLink, hash, redact } from "./redact.js";
 import type { Store } from "./store.js";
@@ -22,7 +23,7 @@ export type Update = {
   };
 };
 // `check` is set when there is a case to look into after replying.
-export type Reply = { chatId: number; text: string; check?: Case; followUp?: string };
+export type Reply = { chatId: number; text: string; check?: Case; followUp?: string; photo?: string; notify?: { chatId: number; text: string } };
 
 export const PER_MINUTE = 5;
 export const PER_DAY = 30;
@@ -33,11 +34,12 @@ export const PRIVACY = `Privacy
 - Links and text may be sent to web search and AI services to be checked.
 - Send /forget to delete your cases.
 - Send /paid if you have already paid or shared details.
+- A website you send may be listed publicly as suspected, after a person approves it. Nothing about you is listed.
 Never send me a PIN, password, one-time code or recovery phrase.`;
 
 const WELCOME = `Forward me a suspicious message, link or screenshot and I will open a case.\n\n${PRIVACY}`;
 
-export function handle(update: Update, store: Store, key: string, now = Date.now()): Reply | null {
+export function handle(update: Update, store: Store, key: string, now = Date.now(), admin?: number): Reply | null {
   const message = update.message;
   // Private chats only: a case must belong to one person.
   if (!message || message.chat.type !== "private" || !store.firstDelivery(update.update_id)) return null;
@@ -51,6 +53,14 @@ export function handle(update: Update, store: Store, key: string, now = Date.now
   if (command === "/forget") {
     const n = store.forget(user);
     return reply(n ? `Deleted ${n} case${n === 1 ? "" : "s"}.` : "I have no cases saved for you.");
+  }
+
+  // The reviewer is recognised by their chat, which only Telegram can vouch for.
+  const [, arg = "", ...rest] = raw.trim().split(/\s+/);
+  if (chatId === admin && /^\/(review|approve|reject|remove)$/.test(command ?? "")) {
+    const answer: Answer = review(command!, arg, store, now);
+    const photo = answer.photo && store.caseImage(answer.photo.caseId);
+    return { ...reply(answer.text), ...(photo && { photo }) };
   }
 
   // Urgent help comes before the rate limit, and before anything that could be slow.
@@ -70,6 +80,12 @@ export function handle(update: Update, store: Store, key: string, now = Date.now
     return reply(sent.day > PER_DAY ? "You have reached today's limit. Please try again tomorrow." : "Too many messages. Please wait a minute.");
   }
 
+  // The dispute link on the list opens the bot with "/start dispute_<id>".
+  const disputed = command === "/start" ? /^dispute_(n_\w+)$/.exec(arg)?.[1] : command === "/dispute" ? arg : undefined;
+  if (disputed !== undefined) {
+    const answer = dispute(disputed, command === "/dispute" ? rest.join(" ") : "", store, key);
+    return { ...reply(answer.text), ...(answer.notify && admin && { notify: { chatId: admin, text: answer.notify } }) };
+  }
   if (command === "/start" || command === "/help") return reply(WELCOME);
   if (command === "/privacy") return reply(PRIVACY);
   if (isSecret(raw)) {

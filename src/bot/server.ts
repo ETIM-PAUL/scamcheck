@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { handle, type Reply, type Update } from "./handle.js";
 import type { Store } from "./store.js";
 import type { Case } from "../schema.js";
+import { naughtyPage } from "../naughty/page.js";
 
 export type Photo = { image: string; caption: string };
 
@@ -18,9 +19,11 @@ export type BotOptions = {
   sendPhotos?: (chatId: number, photos: Photo[]) => Promise<void>;
   // The daily job. It runs only for a caller that holds its secret.
   daily?: { secret: string; run: () => Promise<object> };
+  admin?: number; // the reviewer's chat
+  botName?: string; // for the dispute links
 };
 
-export function createBot({ store, secret, key, send, investigate, sendPhotos, daily }: BotOptions) {
+export function createBot({ store, secret, key, send, investigate, sendPhotos, daily, admin, botName = "" }: BotOptions) {
   let checking = false;
 
   // The Sprite may pause once a request ends, so this one stays open until the work is done.
@@ -41,6 +44,8 @@ export function createBot({ store, secret, key, send, investigate, sendPhotos, d
 
   async function respond(reply: Reply) {
     await send(reply);
+    if (reply.photo) await sendPhotos?.(reply.chatId, [{ image: reply.photo, caption: "What the page showed." }]);
+    if (reply.notify) await send(reply.notify);
     if (reply.followUp) await send({ chatId: reply.chatId, text: reply.followUp });
     if (!reply.check || !investigate) return;
     const { record, text, images = [] } = await investigate(reply.check);
@@ -58,6 +63,20 @@ export function createBot({ store, secret, key, send, investigate, sendPhotos, d
   return http.createServer((req, res) => {
     const end = (status: number) => void res.writeHead(status).end();
     if (req.method === "GET" && req.url === "/health") return end(200);
+    // The public pages: only what a reviewer approved.
+    if (req.method === "GET" && /^\/(naughty)?$/.test(req.url ?? "")) {
+      res.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'",
+        "x-content-type-options": "nosniff",
+      });
+      return void res.end(naughtyPage(store.listed(), botName));
+    }
+    const picture = req.method === "GET" && /^\/naughty\/img\/(n_\w+)\.png$/.exec(req.url ?? "");
+    if (picture) {
+      const image = store.entryImage(picture[1]!);
+      return image ? void res.writeHead(200, { "content-type": "image/png" }).end(image) : end(404);
+    }
     if (req.method === "POST" && req.url === "/recheck" && daily) {
       if (!timingSafeEqual(digest(req.headers.authorization ?? ""), digest(`Bearer ${daily.secret}`))) return end(401);
       return checking ? end(409) : void runDaily(res);
@@ -77,7 +96,7 @@ export function createBot({ store, secret, key, send, investigate, sendPhotos, d
     req.on("end", () => {
       let reply: Reply | null;
       try {
-        reply = handle(JSON.parse(Buffer.concat(chunks).toString()) as Update, store, key);
+        reply = handle(JSON.parse(Buffer.concat(chunks).toString()) as Update, store, key, Date.now(), admin);
       } catch (error) {
         // Never log the message itself. Answer 200 so Telegram does not resend it for ever.
         console.error("could not handle an update:", error instanceof Error ? error.name : "unknown");

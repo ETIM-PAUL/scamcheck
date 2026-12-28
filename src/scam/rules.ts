@@ -16,6 +16,8 @@ const BRANDS: Record<string, string[]> = {
   amazon: ["amazon.com"], jumia: ["jumia.com.ng"], binance: ["binance.com"], metamask: ["metamask.io"],
 };
 
+export const OFFICIAL_DOMAINS = new Set(Object.values(BRANDS).flat());
+
 // One typed, missing or extra letter.
 function nearly(a: string, b: string): boolean {
   if (a === b || Math.abs(a.length - b.length) > 1) return false;

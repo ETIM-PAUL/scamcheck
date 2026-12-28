@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import type { Entry } from "../naughty/entry.js";
 import { dirname, join } from "node:path";
 import { Case } from "../schema.js";
 import type { Snapshot } from "../recheck/snapshot.js";
@@ -12,6 +13,7 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
     CREATE TABLE IF NOT EXISTS cases (id TEXT PRIMARY KEY, user TEXT NOT NULL, chat_id INTEGER NOT NULL, file_id TEXT, record TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS hits (user TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS updates (id INTEGER PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS naughty (id TEXT PRIMARY KEY, domain TEXT NOT NULL UNIQUE, status TEXT NOT NULL, entry TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS watch (case_id TEXT PRIMARY KEY, seen TEXT NOT NULL, changed_at INTEGER NOT NULL);
   `);
   return {
@@ -67,6 +69,35 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
     riskyCases: (): Case[] =>
       db.prepare("SELECT record FROM cases WHERE json_extract(record, '$.verdict.risk') IN ('high', 'suspicious')")
         .all().map((row) => Case.parse(JSON.parse(String(row.record)))),
+    // Listed, rejected or removed: either way the reviewer has decided.
+    hasEntry: (domain: string) => db.prepare("SELECT 1 FROM naughty WHERE domain = ?").get(domain) !== undefined,
+    // A listed entry is a copy holding nothing about the person who reported it, so it outlives /forget.
+    addEntry(entry: Entry, status: "listed" | "rejected", caseId: string) {
+      const picture = join(files, caseId, "1.png");
+      if (status === "listed" && existsSync(picture)) {
+        mkdirSync(join(files, "naughty"), { recursive: true });
+        copyFileSync(picture, join(files, "naughty", `${entry.id}.png`));
+        entry = { ...entry, image: true };
+      }
+      db.prepare("INSERT INTO naughty (id, domain, status, entry) VALUES (?, ?, ?, ?)").run(entry.id, entry.domain, status, JSON.stringify(entry));
+    },
+    listed: (): Entry[] =>
+      db.prepare("SELECT entry FROM naughty WHERE status = 'listed' ORDER BY json_extract(entry, '$.approvedAt') DESC")
+        .all().map((row) => JSON.parse(String(row.entry)) as Entry),
+    removeEntry(id: string) {
+      rmSync(join(files, "naughty", `${id.replace(/[^\w-]/g, "")}.png`), { force: true });
+      return db.prepare("UPDATE naughty SET status = 'rejected' WHERE id = ? AND status = 'listed'").run(id).changes === 1;
+    },
+    // Only pictures of entries that are on the list right now.
+    entryImage(id: string): Buffer | null {
+      const row = db.prepare("SELECT 1 FROM naughty WHERE id = ? AND status = 'listed'").get(id);
+      const file = join(files, "naughty", `${id}.png`);
+      return row && existsSync(file) ? readFileSync(file) : null;
+    },
+    caseImage(caseId: string): string | null {
+      const file = join(files, caseId.replace(/[^\w-]/g, ""), "1.png");
+      return existsSync(file) ? readFileSync(file).toString("base64") : null;
+    },
     casesFor: (user: string): Case[] =>
       db.prepare("SELECT record FROM cases WHERE user = ?").all(user).map((row) => Case.parse(JSON.parse(String(row.record)))),
     forget(user: string) {

@@ -8,7 +8,7 @@ export type Link = { kind: Identifier["kind"]; cases: number; strength: Strength
 export type Family = { links: Link[]; strength: Strength | null; size: number };
 
 // Millions of unrelated people use these, so sharing one means nothing.
-const SHARED_SITES = new Set([
+export const SHARED_SITES = new Set([
   "google.com", "forms.gle", "goo.gl", "bit.ly", "tinyurl.com", "t.me", "telegram.me", "wa.me", "whatsapp.com",
   "facebook.com", "instagram.com", "tiktok.com", "x.com", "youtube.com", "youtu.be", "linkedin.com", "github.io",
   "github.com", "netlify.app", "vercel.app", "blogspot.com", "wordpress.com", "wixsite.com", "weebly.com", "pages.dev", "web.app",
