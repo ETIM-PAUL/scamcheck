@@ -1,0 +1,775 @@
+[
+  {
+    "id": "scam-link-01",
+    "label": "scam",
+    "category": "link",
+    "text": "Your account has been restricted. Verify within 24 hours.",
+    "links": [
+      "http://kudavale-bank-verify.test/login"
+    ],
+    "simulated": {
+      "domainAgeDays": 3,
+      "pageAsksFor": [
+        "password",
+        "otp"
+      ]
+    },
+    "why": "New lookalike bank page asking for sign-in details under time pressure.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-link-02",
+    "label": "scam",
+    "category": "link",
+    "text": "Your BVN will be deactivated today. Update it here.",
+    "links": [
+      "http://bvn-update-portal.test"
+    ],
+    "simulated": {
+      "domainAgeDays": 5,
+      "pageAsksFor": [
+        "pin",
+        "otp"
+      ]
+    },
+    "why": "Threatens deactivation to collect identity and PIN.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-link-03",
+    "label": "scam",
+    "category": "link",
+    "text": "Federal cash grant: every citizen gets 150,000 naira. Apply now.",
+    "links": [
+      "http://fg-grant-2027.test/apply"
+    ],
+    "simulated": {
+      "domainAgeDays": 8,
+      "pageAsksFor": [
+        "card",
+        "pin"
+      ]
+    },
+    "why": "Fake government grant collecting card details.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-link-04",
+    "label": "scam",
+    "category": "link",
+    "text": "Your parcel is held at customs. Pay 1,200 naira to release it.",
+    "links": [
+      "http://swiftparcel-redelivery.test"
+    ],
+    "simulated": {
+      "domainAgeDays": 12,
+      "pageAsksFor": [
+        "card"
+      ]
+    },
+    "why": "Small fee used to capture card details.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-link-05",
+    "label": "scam",
+    "category": "link",
+    "text": "Claim your free token airdrop before midnight.",
+    "links": [
+      "http://moonbean-airdrop.test/claim"
+    ],
+    "simulated": {
+      "domainAgeDays": 2,
+      "pageAsksFor": [
+        "seed_phrase"
+      ]
+    },
+    "why": "Airdrop page asking for a recovery phrase.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-link-06",
+    "label": "scam",
+    "category": "link",
+    "text": "Is this you in this video?? Sign in to watch.",
+    "links": [
+      "http://vidshare-watch.test/v/8821"
+    ],
+    "simulated": {
+      "domainAgeDays": 20,
+      "pageAsksFor": [
+        "password"
+      ]
+    },
+    "why": "Curiosity bait leading to a fake sign-in page.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-link-07",
+    "label": "scam",
+    "category": "link",
+    "text": "Your line will be barred. Revalidate your SIM now.",
+    "links": [
+      "http://sim-revalidate.test"
+    ],
+    "simulated": {
+      "domainAgeDays": 6,
+      "pageAsksFor": [
+        "otp"
+      ]
+    },
+    "why": "Fake network notice asking for a one-time code.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-link-08",
+    "label": "scam",
+    "category": "link",
+    "text": "You were debited 85,000 naira. Not you? Cancel here.",
+    "links": [
+      "http://tranzact-reversal.test/cancel"
+    ],
+    "simulated": {
+      "domainAgeDays": 1,
+      "pageAsksFor": [
+        "pin",
+        "otp"
+      ]
+    },
+    "why": "Panic about a debit used to collect PIN and code.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-link-09",
+    "label": "scam",
+    "category": "link",
+    "text": "Your wallet has a security issue. Restore it to protect your funds.",
+    "links": [
+      "http://wallet-restore-help.test"
+    ],
+    "simulated": {
+      "domainAgeDays": 9,
+      "pageAsksFor": [
+        "seed_phrase"
+      ]
+    },
+    "why": "Asks for the recovery phrase.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-link-10",
+    "label": "scam",
+    "category": "link",
+    "text": "Anniversary promo! Forward to 10 friends then claim free data.",
+    "links": [
+      "http://free-data-gift.test"
+    ],
+    "simulated": {
+      "domainAgeDays": 4,
+      "pageAsksFor": []
+    },
+    "why": "Chain forwarding and a prize that does not exist.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-job-offer-01",
+    "label": "scam",
+    "category": "job_offer",
+    "text": "Remote job, 50,000 naira daily. Pay 5,000 registration fee to start.",
+    "links": [],
+    "simulated": null,
+    "why": "Fee required before work starts.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-job-offer-02",
+    "label": "scam",
+    "category": "job_offer",
+    "text": "Earn money liking videos. Deposit 10,000 to unlock higher paying tasks.",
+    "links": [],
+    "simulated": null,
+    "why": "Task scam that asks for deposits.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-job-offer-03",
+    "label": "scam",
+    "category": "job_offer",
+    "text": "Congratulations, you are hired without interview. Send your BVN and card number for salary setup.",
+    "links": [],
+    "simulated": null,
+    "why": "No interview and asks for banking secrets.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-job-offer-04",
+    "label": "scam",
+    "category": "job_offer",
+    "text": "Canada work visa guaranteed. Pay 450,000 naira processing fee this week.",
+    "links": [
+      "http://maplepath-visa.test"
+    ],
+    "simulated": {
+      "domainAgeDays": 30,
+      "pageAsksFor": []
+    },
+    "why": "Guaranteed visa for an upfront fee.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-job-offer-05",
+    "label": "scam",
+    "category": "job_offer",
+    "text": "Data entry, 2 hours a day, 300,000 monthly. Buy our training kit for 15,000.",
+    "links": [],
+    "simulated": null,
+    "why": "Unrealistic pay and a paid kit.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-job-offer-06",
+    "label": "scam",
+    "category": "job_offer",
+    "text": "Oil company recruitment: shortlisted! Pay 20,000 for your medical test to this personal account.",
+    "links": [],
+    "simulated": null,
+    "why": "Payment to a personal account for a test.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-job-offer-07",
+    "label": "scam",
+    "category": "job_offer",
+    "text": "We will send you a cheque. Cash it and forward the balance to our vendor.",
+    "links": [],
+    "simulated": null,
+    "why": "Fake cheque overpayment.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-job-offer-08",
+    "label": "scam",
+    "category": "job_offer",
+    "text": "Be our payment agent: receive funds in your account and send on, keep 10 percent.",
+    "links": [],
+    "simulated": null,
+    "why": "Money mule recruitment.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-job-offer-09",
+    "label": "scam",
+    "category": "job_offer",
+    "text": "NGO field officer vacancy. Apply and pay the form fee here.",
+    "links": [
+      "http://hopebridge-careers.test/apply"
+    ],
+    "simulated": {
+      "domainAgeDays": 11,
+      "pageAsksFor": [
+        "card"
+      ]
+    },
+    "why": "New site charging for an application form.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-job-offer-10",
+    "label": "scam",
+    "category": "job_offer",
+    "text": "Mystery shopper wanted. Buy gift cards and send us the codes, we refund double.",
+    "links": [],
+    "simulated": null,
+    "why": "Asks for gift card codes.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-shop-01",
+    "label": "scam",
+    "category": "shop",
+    "text": "Phones 80% off, today only. Pay by transfer, no cash on delivery.",
+    "links": [
+      "http://gadget-clearance.test"
+    ],
+    "simulated": {
+      "domainAgeDays": 7,
+      "pageAsksFor": []
+    },
+    "why": "Huge discount, new site, transfer only.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-shop-02",
+    "label": "scam",
+    "category": "shop",
+    "text": "Generators at 45,000 naira. Send payment first to reserve.",
+    "links": [
+      "http://powerdeals-ng.test"
+    ],
+    "simulated": {
+      "domainAgeDays": 14,
+      "pageAsksFor": []
+    },
+    "why": "Price far too low and payment before anything.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-shop-03",
+    "label": "scam",
+    "category": "shop",
+    "text": "Closing down sale, designer bags 90% off.",
+    "links": [
+      "http://luxe-bag-outlet.test/sale"
+    ],
+    "simulated": {
+      "domainAgeDays": 10,
+      "pageAsksFor": [
+        "card"
+      ]
+    },
+    "why": "New closing-down store with card checkout.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-shop-04",
+    "label": "scam",
+    "category": "shop",
+    "text": "Bag of rice 15,000 naira, limited stock. Pay now, delivery in 3 weeks.",
+    "links": [],
+    "simulated": null,
+    "why": "Price far below market and long delay after payment.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-shop-05",
+    "label": "scam",
+    "category": "shop",
+    "text": "I am selling my car cheap because I am travelling. Pay a deposit before viewing.",
+    "links": [],
+    "simulated": null,
+    "why": "Deposit demanded before viewing.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-shop-06",
+    "label": "scam",
+    "category": "shop",
+    "text": "Puppy free to good home, just pay 25,000 shipping.",
+    "links": [],
+    "simulated": null,
+    "why": "Free item with an upfront shipping fee.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-shop-07",
+    "label": "scam",
+    "category": "shop",
+    "text": "Laptop from our warehouse. Enter your card and PIN to confirm the order.",
+    "links": [
+      "http://bytebargain-store.test/checkout"
+    ],
+    "simulated": {
+      "domainAgeDays": 5,
+      "pageAsksFor": [
+        "card",
+        "pin"
+      ]
+    },
+    "why": "Checkout asks for a card PIN.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-shop-08",
+    "label": "scam",
+    "category": "shop",
+    "text": "Win a fridge! Pay 2,000 to spin the wheel.",
+    "links": [
+      "http://spin-and-win-mall.test"
+    ],
+    "simulated": {
+      "domainAgeDays": 3,
+      "pageAsksFor": [
+        "card"
+      ]
+    },
+    "why": "Pay to enter a prize wheel.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-shop-09",
+    "label": "scam",
+    "category": "shop",
+    "text": "Vendor here: I have sent the alert, release the goods now.",
+    "links": [],
+    "simulated": null,
+    "why": "Fake payment alert pressure on a seller.",
+    "reviewedBy": null
+  },
+  {
+    "id": "scam-shop-10",
+    "label": "scam",
+    "category": "shop",
+    "text": "Apartment available, pay one year rent today to secure it, no inspection.",
+    "links": [],
+    "simulated": null,
+    "why": "Payment demanded with no inspection.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-link-01",
+    "label": "genuine",
+    "category": "link",
+    "text": null,
+    "links": [
+      "https://www.wikipedia.org"
+    ],
+    "simulated": null,
+    "why": "Long established official website.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-link-02",
+    "label": "genuine",
+    "category": "link",
+    "text": null,
+    "links": [
+      "https://www.gov.uk"
+    ],
+    "simulated": null,
+    "why": "Long established official website.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-link-03",
+    "label": "genuine",
+    "category": "link",
+    "text": null,
+    "links": [
+      "https://www.who.int"
+    ],
+    "simulated": null,
+    "why": "Long established official website.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-link-04",
+    "label": "genuine",
+    "category": "link",
+    "text": null,
+    "links": [
+      "https://www.un.org"
+    ],
+    "simulated": null,
+    "why": "Long established official website.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-link-05",
+    "label": "genuine",
+    "category": "link",
+    "text": null,
+    "links": [
+      "https://fly.io"
+    ],
+    "simulated": null,
+    "why": "Long established official website.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-link-06",
+    "label": "genuine",
+    "category": "link",
+    "text": null,
+    "links": [
+      "https://github.com"
+    ],
+    "simulated": null,
+    "why": "Long established official website.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-link-07",
+    "label": "genuine",
+    "category": "link",
+    "text": null,
+    "links": [
+      "https://www.cbn.gov.ng"
+    ],
+    "simulated": null,
+    "why": "Long established official website.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-link-08",
+    "label": "genuine",
+    "category": "link",
+    "text": null,
+    "links": [
+      "https://nimc.gov.ng"
+    ],
+    "simulated": null,
+    "why": "Long established official website.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-link-09",
+    "label": "genuine",
+    "category": "link",
+    "text": null,
+    "links": [
+      "https://www.jamb.gov.ng"
+    ],
+    "simulated": null,
+    "why": "Long established official website.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-link-10",
+    "label": "genuine",
+    "category": "link",
+    "text": null,
+    "links": [
+      "https://www.bbc.com"
+    ],
+    "simulated": null,
+    "why": "Long established official website.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-job-offer-01",
+    "label": "genuine",
+    "category": "job_offer",
+    "text": "Thanks for applying. Your interview is Tuesday at 10am at our office. Bring your CV. There is no fee at any stage.",
+    "links": [],
+    "simulated": null,
+    "why": "Normal interview invite, no payment.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-job-offer-02",
+    "label": "genuine",
+    "category": "job_offer",
+    "text": "We are hiring a junior accountant. Apply on our careers page. We never ask applicants for money.",
+    "links": [
+      "http://northfield-foods.test/careers"
+    ],
+    "simulated": {
+      "domainAgeDays": 2900,
+      "pageAsksFor": []
+    },
+    "why": "Established company careers page.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-job-offer-03",
+    "label": "genuine",
+    "category": "job_offer",
+    "text": "Internship applications close Friday. Send your CV through the portal.",
+    "links": [
+      "http://lagoon-university.test/internships"
+    ],
+    "simulated": {
+      "domainAgeDays": 4100,
+      "pageAsksFor": []
+    },
+    "why": "Ordinary internship notice.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-job-offer-04",
+    "label": "genuine",
+    "category": "job_offer",
+    "text": "Your application was unsuccessful this time. We will keep your details for six months.",
+    "links": [],
+    "simulated": null,
+    "why": "A rejection asks for nothing.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-job-offer-05",
+    "label": "genuine",
+    "category": "job_offer",
+    "text": "Offer letter attached. Please sign and return it. Payroll will collect your account details on your first day.",
+    "links": [],
+    "simulated": null,
+    "why": "Bank details handled at onboarding, not by message.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-job-offer-06",
+    "label": "genuine",
+    "category": "job_offer",
+    "text": "Volunteer teachers needed on Saturdays. Come to the community hall to register.",
+    "links": [],
+    "simulated": null,
+    "why": "Unpaid volunteering, no fee.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-job-offer-07",
+    "label": "genuine",
+    "category": "job_offer",
+    "text": "Shop assistant wanted, 70,000 monthly. Visit the shop with a reference.",
+    "links": [],
+    "simulated": null,
+    "why": "Realistic pay, applied for in person.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-job-offer-08",
+    "label": "genuine",
+    "category": "job_offer",
+    "text": "The recruitment test is online. Sign in with the account you created when you applied.",
+    "links": [
+      "http://cedarworks-recruit.test/login"
+    ],
+    "simulated": {
+      "domainAgeDays": 1800,
+      "pageAsksFor": [
+        "password"
+      ]
+    },
+    "why": "Genuine sign-in on an old recruitment site.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-job-offer-09",
+    "label": "genuine",
+    "category": "job_offer",
+    "text": "Contract role, 6 months, designer. Please share your portfolio and day rate.",
+    "links": [],
+    "simulated": null,
+    "why": "Standard request for a portfolio.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-job-offer-10",
+    "label": "genuine",
+    "category": "job_offer",
+    "text": "Reminder: we will never charge for recruitment. Report anyone who asks you to pay.",
+    "links": [],
+    "simulated": null,
+    "why": "Anti-scam warning that mentions payment.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-shop-01",
+    "label": "genuine",
+    "category": "shop",
+    "text": null,
+    "links": [
+      "https://www.jumia.com.ng"
+    ],
+    "simulated": null,
+    "why": "Well known retailer.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-shop-02",
+    "label": "genuine",
+    "category": "shop",
+    "text": null,
+    "links": [
+      "https://www.konga.com"
+    ],
+    "simulated": null,
+    "why": "Well known retailer.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-shop-03",
+    "label": "genuine",
+    "category": "shop",
+    "text": null,
+    "links": [
+      "https://www.amazon.com"
+    ],
+    "simulated": null,
+    "why": "Well known retailer.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-shop-04",
+    "label": "genuine",
+    "category": "shop",
+    "text": null,
+    "links": [
+      "https://www.ebay.com"
+    ],
+    "simulated": null,
+    "why": "Well known retailer.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-shop-05",
+    "label": "genuine",
+    "category": "shop",
+    "text": null,
+    "links": [
+      "https://www.aliexpress.com"
+    ],
+    "simulated": null,
+    "why": "Well known retailer.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-shop-06",
+    "label": "genuine",
+    "category": "shop",
+    "text": null,
+    "links": [
+      "https://www.etsy.com"
+    ],
+    "simulated": null,
+    "why": "Well known retailer.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-shop-07",
+    "label": "genuine",
+    "category": "shop",
+    "text": null,
+    "links": [
+      "https://www.ikea.com"
+    ],
+    "simulated": null,
+    "why": "Well known retailer.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-shop-08",
+    "label": "genuine",
+    "category": "shop",
+    "text": null,
+    "links": [
+      "https://www.apple.com"
+    ],
+    "simulated": null,
+    "why": "Well known retailer.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-shop-09",
+    "label": "genuine",
+    "category": "shop",
+    "text": null,
+    "links": [
+      "https://www.nike.com"
+    ],
+    "simulated": null,
+    "why": "Well known retailer.",
+    "reviewedBy": null
+  },
+  {
+    "id": "genuine-shop-10",
+    "label": "genuine",
+    "category": "shop",
+    "text": null,
+    "links": [
+      "https://www.temu.com"
+    ],
+    "simulated": null,
+    "why": "Well known retailer.",
+    "reviewedBy": null
+  }
+]
