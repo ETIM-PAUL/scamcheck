@@ -5,6 +5,7 @@ import { isSecret } from "../wallet/explain.js";
 import { dispute, review, type Answer } from "../naughty/review.js";
 import { draftReport, methodIn, saysTheyPaid, urgentSteps, type Method } from "./paid.js";
 import { cleanLink, hash, redact } from "./redact.js";
+import { family } from "./shield.js";
 import type { Store } from "./store.js";
 
 type Entity = { type: string; offset: number; length: number; url?: string };
@@ -13,6 +14,7 @@ export type Update = {
   message?: {
     chat: { id: number; type: string };
     forward_origin?: unknown;
+    from?: { first_name?: string };
     text?: string;
     caption?: string;
     entities?: Entity[];
@@ -34,12 +36,13 @@ export const PRIVACY = `Privacy
 - Links and text may be sent to web search and AI services to be checked.
 - Send /forget to delete your cases.
 - Send /paid if you have already paid or shared details.
+- With Family Shield (/family), a relative you accept is told your risk level, never your message.
 - A website you send may be listed publicly as suspected, after a person approves it. Nothing about you is listed.
 Never send me a PIN, password, one-time code or recovery phrase.`;
 
 const WELCOME = `Forward me a suspicious message, link or screenshot and I will open a case.\n\n${PRIVACY}`;
 
-export function handle(update: Update, store: Store, key: string, now = Date.now(), admin?: number): Reply | null {
+export function handle(update: Update, store: Store, key: string, now = Date.now(), admin?: number, bot = ""): Reply | null {
   const message = update.message;
   // Private chats only: a case must belong to one person.
   if (!message || message.chat.type !== "private" || !store.firstDelivery(update.update_id)) return null;
@@ -50,9 +53,16 @@ export function handle(update: Update, store: Store, key: string, now = Date.now
   const command = raw.trim().split(/[\s@]/)[0];
 
   // Deleting your data is never rate limited.
+  const me = { user, chatId, name: message.from?.first_name ?? "" };
+  if (command === "/leave") {
+    const answer = family(command, "", me, store, key, bot, now);
+    return { ...reply(answer.text), ...(answer.notify && { notify: answer.notify }) };
+  }
   if (command === "/forget") {
+    const partner = store.unpair(user);
+    const ended = partner && { notify: { chatId: partner.chatId, text: "Your Family Shield partner has ended the pairing. No more alerts will be sent either way." } };
     const n = store.forget(user);
-    return reply(n ? `Deleted ${n} case${n === 1 ? "" : "s"}.` : "I have no cases saved for you.");
+    return { ...reply(n ? `Deleted ${n} case${n === 1 ? "" : "s"}.` : "I have no cases saved for you."), ...ended };
   }
 
   // The reviewer is recognised by their chat, which only Telegram can vouch for.
@@ -85,6 +95,12 @@ export function handle(update: Update, store: Store, key: string, now = Date.now
   if (disputed !== undefined) {
     const answer = dispute(disputed, command === "/dispute" ? rest.join(" ") : "", store, key);
     return { ...reply(answer.text), ...(answer.notify && admin && { notify: { chatId: admin, text: answer.notify } }) };
+  }
+  // The invitation link opens the bot with "/start join_<code>".
+  const invited = command === "/start" ? /^join_(\w+)$/.exec(raw.trim().split(/\s+/)[1] ?? "")?.[1] : undefined;
+  if (invited || /^\/(family|join|accept|decline)$/.test(command ?? "")) {
+    const answer = family(invited ? "/join" : command!, invited ?? raw.trim().split(/\s+/)[1] ?? "", me, store, key, bot, now);
+    return { ...reply(answer.text), ...(answer.notify && { notify: answer.notify }) };
   }
   if (command === "/start" || command === "/help") return reply(WELCOME);
   if (command === "/privacy") return reply(PRIVACY);

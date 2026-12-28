@@ -14,9 +14,51 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
     CREATE TABLE IF NOT EXISTS hits (user TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS updates (id INTEGER PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS naughty (id TEXT PRIMARY KEY, domain TEXT NOT NULL UNIQUE, status TEXT NOT NULL, entry TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS invites (user TEXT PRIMARY KEY, chat_id INTEGER NOT NULL, code TEXT NOT NULL, expires INTEGER NOT NULL, joiner TEXT, joiner_chat INTEGER);
+    CREATE TABLE IF NOT EXISTS pairs (user TEXT PRIMARY KEY, chat_id INTEGER NOT NULL, partner TEXT NOT NULL, partner_chat INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS watch (case_id TEXT PRIMARY KEY, seen TEXT NOT NULL, changed_at INTEGER NOT NULL);
   `);
+  // Each pairing is two rows, one from each side.
+  const partnerOf = (user: string) => {
+    const row = db.prepare("SELECT partner, partner_chat FROM pairs WHERE user = ?").get(user);
+    return row ? { user: String(row.partner), chatId: Number(row.partner_chat) } : null;
+  };
+  // Removes the pairing and anything this person has waiting. Returns who was on the other side.
+  const unpair = (user: string) => {
+    const partner = partnerOf(user);
+    db.prepare("DELETE FROM pairs WHERE user = ? OR partner = ?").run(user, user);
+    db.prepare("DELETE FROM invites WHERE user = ? OR joiner = ?").run(user, user);
+    return partner;
+  };
+
   return {
+    partnerOf,
+    unpair,
+    invite(codeHash: string, owner: { user: string; chatId: number }, expires: number) {
+      db.prepare("INSERT OR REPLACE INTO invites (user, chat_id, code, expires) VALUES (?, ?, ?, ?)").run(owner.user, owner.chatId, codeHash, expires);
+    },
+    // The first person to use a live code holds it. Returns the chat to ask for confirmation.
+    requestJoin(codeHash: string, joiner: { user: string; chatId: number }, now: number): number | null {
+      const taken = db.prepare("UPDATE invites SET joiner = ?, joiner_chat = ? WHERE code = ? AND expires > ? AND joiner IS NULL AND user != ?")
+        .run(joiner.user, joiner.chatId, codeHash, now, joiner.user);
+      if (taken.changes !== 1) return null;
+      return Number(db.prepare("SELECT chat_id FROM invites WHERE code = ?").get(codeHash)!.chat_id);
+    },
+    // Returns the joiner's chat, pairing the two if the owner accepted.
+    answerJoin(owner: string, accept: boolean, now: number): number | null {
+      const row = db.prepare("SELECT chat_id, joiner, joiner_chat FROM invites WHERE user = ? AND joiner IS NOT NULL AND expires > ?").get(owner, now);
+      if (!row) return null;
+      const joiner = String(row.joiner);
+      db.prepare("DELETE FROM invites WHERE user = ?").run(owner);
+      // They may have paired with someone else while waiting.
+      if (accept && partnerOf(joiner)) return null;
+      if (accept) {
+        const add = db.prepare("INSERT INTO pairs (user, chat_id, partner, partner_chat) VALUES (?, ?, ?, ?)");
+        add.run(owner, Number(row.chat_id), joiner, Number(row.joiner_chat));
+        add.run(joiner, Number(row.joiner_chat), owner, Number(row.chat_id));
+      }
+      return Number(row.joiner_chat);
+    },
     // False if Telegram has delivered this update before.
     firstDelivery: (updateId: number) =>
       db.prepare("INSERT OR IGNORE INTO updates (id) VALUES (?)").run(updateId).changes === 1,

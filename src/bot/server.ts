@@ -4,6 +4,8 @@ import { handle, type Reply, type Update } from "./handle.js";
 import type { Store } from "./store.js";
 import type { Case } from "../schema.js";
 import { naughtyPage } from "../naughty/page.js";
+import { alertFor } from "./shield.js";
+import { hash } from "./redact.js";
 
 export type Photo = { image: string; caption: string };
 
@@ -53,6 +55,9 @@ export function createBot({ store, secret, key, send, investigate, sendPhotos, d
     if (!store.update(record)) return;
     store.saveImages(record.id, images);
     await send({ chatId: reply.chatId, text });
+    // Looked up now, not before the check, so leaving stops an alert already on its way.
+    const alert = record.verdict && alertFor(hash(String(reply.chatId), key), record.verdict.risk, store);
+    if (alert) await send(alert).catch((error: Error) => console.error("family alert failed:", error.message));
     // The trap is shown only when there is one to warn about.
     const risk = record.verdict?.risk;
     if (sendPhotos && images.length && (risk === "high" || risk === "suspicious")) {
@@ -96,7 +101,7 @@ export function createBot({ store, secret, key, send, investigate, sendPhotos, d
     req.on("end", () => {
       let reply: Reply | null;
       try {
-        reply = handle(JSON.parse(Buffer.concat(chunks).toString()) as Update, store, key, Date.now(), admin);
+        reply = handle(JSON.parse(Buffer.concat(chunks).toString()) as Update, store, key, Date.now(), admin, botName);
       } catch (error) {
         // Never log the message itself. Answer 200 so Telegram does not resend it for ever.
         console.error("could not handle an update:", error instanceof Error ? error.name : "unknown");
