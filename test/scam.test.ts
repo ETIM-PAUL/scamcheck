@@ -7,7 +7,7 @@ import { createBrowserService } from "../src/browser/server.js";
 import { check, formatVerdict } from "../src/scam/check.js";
 import { evaluate } from "../src/scam/evaluate.js";
 import { nameSignals } from "../src/scam/rules.js";
-import type { Sources, Visit } from "../src/scam/sources.js";
+import { liveSources, type Sources, type Visit } from "../src/scam/sources.js";
 
 const key = "k".repeat(32);
 const page = (over: Partial<Visit> = {}): Visit => ({
@@ -106,4 +106,27 @@ test("the browser service needs its secret", async () => {
   assert.equal((await post("Bearer nope")).status, 401);
   assert.equal(((await (await post(`Bearer ${secret}`)).json()) as Visit).screenshot, "aGk=");
   server.close();
+});
+
+test("asks OpenAI for a structured answer and rejects refusals or cut-offs", async (t) => {
+  let reply: unknown;
+  let sent: any;
+  t.mock.method(globalThis, "fetch", async (url: string | URL, init?: RequestInit) => {
+    if (String(url).endsWith("/gateway/list")) {
+      return Response.json({ connections: [{ provider: "openai", gateway_base_url: "http://gw.test/openai" }] });
+    }
+    assert.equal(String(url), "http://gw.test/openai/v1/responses");
+    sent = JSON.parse(String(init!.body));
+    return Response.json(reply);
+  });
+  const message = (part: object, status = "completed") => ({ status, output: [{ type: "reasoning" }, { type: "message", content: [part] }] });
+
+  reply = message({ type: "output_text", text: '{"score":80,"reasons":[]}' });
+  assert.deepEqual(await liveSources.model("x"), { score: 80, reasons: [] });
+  assert.deepEqual([sent.store, sent.text.format.strict], [false, true]);
+
+  reply = message({ type: "refusal", refusal: "no" });
+  await assert.rejects(liveSources.model("x"), /no answer/);
+  reply = message({ type: "output_text", text: '{"score"' }, "incomplete");
+  await assert.rejects(liveSources.model("x"), /incomplete/);
 });
