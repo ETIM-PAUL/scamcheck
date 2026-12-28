@@ -1,7 +1,8 @@
-// Visit one link in a throwaway browser. It only reads: nothing is typed, clicked or sent.
+// Visit one link in a throwaway browser. It may click to the next step, but never types or sends.
 // Everything returned comes from the page and is untrusted.
 import { chromium, type Browser } from "playwright";
 import { startGuard, type GuardOptions } from "./guard.js";
+import { showTheTrap, type Shot } from "./trap.js";
 
 export type Field = { type: string; name: string; placeholder: string; autocomplete: string; label: string };
 
@@ -12,7 +13,7 @@ export type VisitResult = {
   title: string;
   text: string;
   fields: Field[];
-  screenshot: Buffer | null;
+  shots: Shot[];
   blocked: string[];
   downloads: string[];
   error: string | null;
@@ -23,7 +24,7 @@ export type VisitOptions = GuardOptions & { timeoutMs?: number };
 export async function visit(url: string, { timeoutMs = 30_000, ...guardOptions }: VisitOptions = {}): Promise<VisitResult> {
   const result: VisitResult = {
     url, finalUrl: null, redirects: [], title: "", text: "", fields: [],
-    screenshot: null, blocked: [], downloads: [], error: null,
+    shots: [], blocked: [], downloads: [], error: null,
   };
   if (!["http:", "https:"].includes(URL.parse(url)?.protocol ?? "")) {
     return { ...result, error: "only http and https links can be visited" };
@@ -43,7 +44,8 @@ export async function visit(url: string, { timeoutMs = 30_000, ...guardOptions }
       // WebRTC would otherwise send UDP around the proxy.
       args: ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--disable-quic"],
     });
-    const context = await browser.newContext({ acceptDownloads: false, serviceWorkers: "block" });
+    // A phone-sized window, which is how the person would have seen it.
+    const context = await browser.newContext({ acceptDownloads: false, serviceWorkers: "block", viewport: { width: 390, height: 760 } });
     // Only reading is allowed, so form posts, fetch posts and beacons are dropped.
     await context.route("**/*", (route) =>
       ["GET", "HEAD"].includes(route.request().method()) ? route.continue() : route.abort(),
@@ -67,21 +69,7 @@ export async function visit(url: string, { timeoutMs = 30_000, ...guardOptions }
     await page.waitForTimeout(1500); // let scripts redirect or draw
     result.finalUrl = page.url();
     result.title = (await page.title()).slice(0, 300);
-    result.text = (await page.locator("body").innerText()).slice(0, 20_000);
-    result.fields = await page.locator("input, textarea, select").evaluateAll((elements) =>
-      elements.slice(0, 100).map((element) => {
-        const input = element as HTMLInputElement;
-        const cut = (value: string | null | undefined) => (value ?? "").trim().slice(0, 100);
-        return {
-          type: cut(input.type),
-          name: cut(input.name),
-          placeholder: cut(input.getAttribute("placeholder")),
-          autocomplete: cut(input.getAttribute("autocomplete")),
-          label: cut(input.labels?.[0]?.innerText ?? input.getAttribute("aria-label")),
-        };
-      }),
-    );
-    result.screenshot = await page.screenshot();
+    await showTheTrap(context, page, result.shots, result);
   };
 
   try {
@@ -92,7 +80,8 @@ export async function visit(url: string, { timeoutMs = 30_000, ...guardOptions }
       }),
     ]);
   } catch (error) {
-    result.error = (error instanceof Error ? error.message : String(error)).split("\n")[0]!;
+    // Running out of time part way through the steps keeps what was already seen.
+    if (!result.shots.length) result.error = (error instanceof Error ? error.message : String(error)).split("\n")[0]!;
   } finally {
     clearTimeout(timer);
     await browser?.close().catch(() => {});

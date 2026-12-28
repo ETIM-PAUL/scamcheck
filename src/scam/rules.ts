@@ -57,7 +57,9 @@ export function askedFor(fields: Field[]): Asks[] {
   // Only boxes a person types into: a "one-time" donation choice is not a request for a code.
   const typed = fields.filter((f) => !/^(radio|checkbox|button|submit|reset|hidden|image|range|color|file|select-one|select-multiple)$/.test(f.type));
   const texts = typed.map((f) => `${f.type} ${f.name} ${f.placeholder} ${f.autocomplete} ${f.label}`.toLowerCase());
-  return patterns.filter(([, pattern]) => texts.some((t) => pattern.test(t))).map(([asks]) => asks);
+  // Each box counts once, under its most specific meaning: a masked PIN box is not also a password box.
+  const found = new Set(texts.map((t) => patterns.find(([, pattern]) => pattern.test(t))?.[0]));
+  return (["seed_phrase", "pin", "otp", "card", "password"] as const).filter((asks) => found.has(asks));
 }
 
 export function requestSignals(asks: Asks[], url?: string): Signal[] {

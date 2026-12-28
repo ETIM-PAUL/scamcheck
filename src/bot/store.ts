@@ -1,7 +1,10 @@
 import { DatabaseSync } from "node:sqlite";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { Case } from "../schema.js";
 
-export function openStore(path: string) {
+// Screenshots are kept beside the database, one folder per case.
+export function openStore(path: string, files = join(dirname(path), "screenshots")) {
   const db = new DatabaseSync(path);
   db.exec(`
     PRAGMA secure_delete = ON;
@@ -33,9 +36,19 @@ export function openStore(path: string) {
         const c = Case.parse(JSON.parse(String(row.record)));
         return c.verdict?.risk === "high" && c.identifiers.some((i) => i.kind !== "domain" && i.value === value);
       }),
+    saveImages(caseId: string, images: string[]) {
+      if (!images.length) return;
+      mkdirSync(join(files, caseId), { recursive: true });
+      images.forEach((image, i) => writeFileSync(join(files, caseId, `${i + 1}.png`), Buffer.from(image, "base64")));
+    },
     casesFor: (user: string): Case[] =>
       db.prepare("SELECT record FROM cases WHERE user = ?").all(user).map((row) => Case.parse(JSON.parse(String(row.record)))),
-    forget: (user: string) => Number(db.prepare("DELETE FROM cases WHERE user = ?").run(user).changes),
+    forget(user: string) {
+      for (const row of db.prepare("SELECT id FROM cases WHERE user = ?").all(user)) {
+        rmSync(join(files, String(row.id)), { recursive: true, force: true });
+      }
+      return Number(db.prepare("DELETE FROM cases WHERE user = ?").run(user).changes);
+    },
     close: () => db.close(),
   };
 }

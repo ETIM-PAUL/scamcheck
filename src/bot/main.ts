@@ -1,7 +1,7 @@
 // `node main.js` runs the bot. `node main.js set-webhook <public url>` points Telegram at it.
 import { createBot } from "./server.js";
 import { openStore } from "./store.js";
-import { telegram } from "./telegram.js";
+import { sendPhotos, telegram } from "./telegram.js";
 import { check, formatVerdict } from "../scam/check.js";
 import { liveSources } from "../scam/sources.js";
 
@@ -29,10 +29,10 @@ if (command === "set-webhook") {
     store,
     secret,
     key,
+    sendPhotos,
     investigate: async (opened) => {
-      const { record } = await check(opened, liveSources, { key, pastHighRisk: (value) => store.pastHighRisk(value, opened.id) });
-      // Images are not stored until Show the Trap, so the case must not point at any.
-      return { record: { ...record, screenshots: [] }, text: formatVerdict(record) };
+      const { record, screenshots } = await check(opened, liveSources, { key, pastHighRisk: (value) => store.pastHighRisk(value, opened.id) });
+      return { record, text: formatVerdict(record), images: screenshots };
     },
     send: ({ chatId, text }) => telegram("sendMessage", { chat_id: chatId, text, link_preview_options: { is_disabled: true } }),
   });

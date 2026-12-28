@@ -1,7 +1,8 @@
 // The outside lookups. Each can be replaced in tests.
 import type { VisitResult } from "../browser/visit.js";
+import type { Shot } from "../browser/trap.js";
 
-export type Visit = Omit<VisitResult, "screenshot"> & { screenshot: string | null };
+export type Visit = Omit<VisitResult, "shots"> & { shots: (Omit<Shot, "image"> & { image: string })[] };
 export type WebResult = { url: string; title: string; description: string };
 export type ModelAnswer = { score: number; reasons: { text: string; evidenceIds: string[] }[] };
 export type Sources = {

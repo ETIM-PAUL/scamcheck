@@ -11,7 +11,7 @@ import { liveSources, type Sources, type Visit } from "../src/scam/sources.js";
 
 const key = "k".repeat(32);
 const page = (over: Partial<Visit> = {}): Visit => ({
-  url: "", finalUrl: null, redirects: [], title: "Shop", text: "Welcome", fields: [], screenshot: "aGk=", blocked: [], downloads: [], error: null, ...over,
+  url: "", finalUrl: null, redirects: [], title: "Shop", text: "Welcome", fields: [], shots: [{ image: "aGk=", asks: [], caption: "This is the page the link opens." }], blocked: [], downloads: [], error: null, ...over,
 });
 const sources = (over: Partial<Sources> = {}): Sources => ({
   visit: async () => page(),
@@ -98,13 +98,13 @@ test("rules alone catch most of the test set without false alarms", () => {
 
 test("the browser service needs its secret", async () => {
   const secret = "b".repeat(32);
-  const server = createBrowserService(secret, async (url) => ({ ...page(), url, screenshot: Buffer.from("hi") }));
+  const server = createBrowserService(secret, async (url) => ({ ...page(), url, shots: [{ image: Buffer.from("hi"), asks: [], caption: "c" }] }));
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const post = (authorization: string) => fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/visit`, {
     method: "POST", headers: { authorization }, body: JSON.stringify({ url: "http://a.test" }),
   });
   assert.equal((await post("Bearer nope")).status, 401);
-  assert.equal(((await (await post(`Bearer ${secret}`)).json()) as Visit).screenshot, "aGk=");
+  assert.equal(((await (await post(`Bearer ${secret}`)).json()) as Visit).shots[0]!.image, "aGk=");
   server.close();
 });
 

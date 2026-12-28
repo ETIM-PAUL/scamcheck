@@ -82,7 +82,7 @@ test("opens a test page and records what it asks for", async () => {
   assert.equal(result.error, null);
   assert.equal(result.title, "Sign in");
   assert.deepEqual(result.fields.map((f) => [f.name, f.type]), [["pin", "password"]]);
-  assert.ok(result.screenshot!.length > 1000);
+  assert.ok(result.shots[0]!.image.length > 1000);
 });
 
 test("cannot submit forms", async () => {

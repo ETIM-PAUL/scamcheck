@@ -76,10 +76,10 @@ export async function check(
         signals.push({ kind: "redirect", source: "browser", summary: `The link ends up on a different website, ${end.hostname}.`, weight: 10 });
         signals.push(...nameSignals(end.href));
       }
-      if (page.screenshot) {
-        images.push(page.screenshot);
-        screenshots.push({ id: "s1", file: `screenshots/${record.id}/1.png`, caption: "The page the link opened.", asksFor: asks, takenAt: new Date().toISOString() });
-      }
+      page.shots.slice(0, 4).forEach((shot, i) => {
+        images.push(shot.image);
+        screenshots.push({ id: `s${i + 1}`, file: `screenshots/${record.id}/${i + 1}.png`, caption: shot.caption, asksFor: shot.asks, takenAt: new Date().toISOString() });
+      });
     } else {
       signals.push({ kind: "visit_failed", source: "browser", summary: "The page could not be opened.", weight: 0, url: link });
     }

@@ -4,6 +4,8 @@ import { handle, type Reply, type Update } from "./handle.js";
 import type { Store } from "./store.js";
 import type { Case } from "../schema.js";
 
+export type Photo = { image: string; caption: string };
+
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
 export type BotOptions = {
@@ -11,17 +13,25 @@ export type BotOptions = {
   secret: string;
   key: string;
   send: (reply: Reply) => Promise<void>;
-  // Looks into a saved case and returns it with a verdict, plus the text to send back.
-  investigate?: (record: Case) => Promise<{ record: Case; text: string }>;
+  // Looks into a saved case and returns it with a verdict, plus what to send back.
+  investigate?: (record: Case) => Promise<{ record: Case; text: string; images?: string[] }>;
+  sendPhotos?: (chatId: number, photos: Photo[]) => Promise<void>;
 };
 
-export function createBot({ store, secret, key, send, investigate }: BotOptions) {
+export function createBot({ store, secret, key, send, investigate, sendPhotos }: BotOptions) {
   async function respond(reply: Reply) {
     await send(reply);
     if (!reply.check || !investigate) return;
-    const { record, text } = await investigate(reply.check);
-    // Nothing is sent about a case the user has since deleted.
-    if (store.update(record)) await send({ chatId: reply.chatId, text });
+    const { record, text, images = [] } = await investigate(reply.check);
+    // Nothing is sent or kept about a case the user has since deleted.
+    if (!store.update(record)) return;
+    store.saveImages(record.id, images);
+    await send({ chatId: reply.chatId, text });
+    // The trap is shown only when there is one to warn about.
+    const risk = record.verdict?.risk;
+    if (sendPhotos && images.length && (risk === "high" || risk === "suspicious")) {
+      await sendPhotos(reply.chatId, images.map((image, i) => ({ image, caption: record.screenshots[i]!.caption })));
+    }
   }
 
   return http.createServer((req, res) => {
