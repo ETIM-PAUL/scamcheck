@@ -1,6 +1,7 @@
 // The outside lookups. Each can be replaced in tests.
 import type { VisitResult } from "../browser/visit.js";
 import type { Shot } from "../browser/trap.js";
+import { connector } from "../gateway.js";
 
 export type Visit = Omit<VisitResult, "shots"> & { shots: (Omit<Shot, "image"> & { image: string })[] };
 export type WebResult = { url: string; title: string; description: string };
@@ -11,16 +12,6 @@ export type Sources = {
   search(query: string): Promise<WebResult[]>;
   model(material: string): Promise<ModelAnswer>;
 };
-
-const GATEWAY = process.env.SPRITES_GATEWAY ?? "http://sprite.internal";
-
-async function connector(...providers: string[]): Promise<string> {
-  const res = await fetch(`${GATEWAY}/v1/gateway/list`, { signal: AbortSignal.timeout(10_000) });
-  const { connections } = (await res.json()) as { connections: { provider: string; gateway_base_url: string }[] };
-  const found = connections.find((c) => providers.includes(c.provider));
-  if (!found) throw new Error(`no ${providers[0]} connector`);
-  return found.gateway_base_url;
-}
 
 export const MODEL = "gpt-6.2-sol";
 

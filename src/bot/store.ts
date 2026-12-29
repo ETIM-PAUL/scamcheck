@@ -16,6 +16,7 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
     CREATE TABLE IF NOT EXISTS naughty (id TEXT PRIMARY KEY, domain TEXT NOT NULL UNIQUE, status TEXT NOT NULL, entry TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS invites (user TEXT PRIMARY KEY, chat_id INTEGER NOT NULL, code TEXT NOT NULL, expires INTEGER NOT NULL, joiner TEXT, joiner_chat INTEGER);
     CREATE TABLE IF NOT EXISTS pairs (user TEXT PRIMARY KEY, chat_id INTEGER NOT NULL, partner TEXT NOT NULL, partner_chat INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS languages (user TEXT PRIMARY KEY, language TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS watch (case_id TEXT PRIMARY KEY, seen TEXT NOT NULL, changed_at INTEGER NOT NULL);
   `);
   // Each pairing is two rows, one from each side.
@@ -34,6 +35,11 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
   return {
     partnerOf,
     unpair,
+    // Which language this person's voice notes are in.
+    languageOf: (user: string) => String(db.prepare("SELECT language FROM languages WHERE user = ?").get(user)?.language ?? "en"),
+    setLanguage(user: string, language: string) {
+      db.prepare("INSERT OR REPLACE INTO languages (user, language) VALUES (?, ?)").run(user, language);
+    },
     invite(codeHash: string, owner: { user: string; chatId: number }, expires: number) {
       db.prepare("INSERT OR REPLACE INTO invites (user, chat_id, code, expires) VALUES (?, ?, ?, ?)").run(owner.user, owner.chatId, codeHash, expires);
     },
@@ -147,6 +153,7 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
         rmSync(join(files, String(row.id)), { recursive: true, force: true });
         db.prepare("DELETE FROM watch WHERE case_id = ?").run(String(row.id));
       }
+      db.prepare("DELETE FROM languages WHERE user = ?").run(user);
       return Number(db.prepare("DELETE FROM cases WHERE user = ?").run(user).changes);
     },
     close: () => db.close(),

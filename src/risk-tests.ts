@@ -1,19 +1,7 @@
 // One call each to Telegram, Firecrawl and the AI model through Sprite connectors.
 // Run on scamcheck-core. No API keys live here: the gateway adds them.
+import { connector } from "./gateway.js";
 import { liveSources, MODEL } from "./scam/sources.js";
-
-const GATEWAY = process.env.SPRITES_GATEWAY ?? "http://sprite.internal";
-
-type Connection = { provider: string; gateway_base_url: string; name?: string };
-
-async function connector(...providers: string[]): Promise<Connection> {
-  const res = await fetch(`${GATEWAY}/v1/gateway/list`, { signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) throw new Error(`connector list returned ${res.status}`);
-  const { connections } = (await res.json()) as { connections: Connection[] };
-  const found = connections.find((c) => providers.includes(c.provider));
-  if (!found) throw new Error(`no ${providers.join(" or ")} connector for this Sprite`);
-  return found;
-}
 
 async function call(url: string, body?: unknown): Promise<any> {
   const res = await fetch(url, {
@@ -28,7 +16,7 @@ async function call(url: string, body?: unknown): Promise<any> {
 }
 
 async function telegram(): Promise<string> {
-  const { gateway_base_url: base } = await connector("custom_api");
+  const base = await connector("custom_api", "https://api.telegram.org");
   let chat: string | number | undefined = process.env.TELEGRAM_CHAT_ID;
   if (!chat) {
     const updates = await call(`${base}/getUpdates`);
@@ -40,7 +28,7 @@ async function telegram(): Promise<string> {
 }
 
 async function firecrawl(): Promise<string> {
-  const { gateway_base_url: base } = await connector("firecrawl");
+  const base = await connector("firecrawl");
   const page = await call(`${base}/v2/scrape`, { url: "https://example.com", formats: ["markdown"] });
   const markdown: string = page.data?.markdown ?? "";
   if (!markdown) throw new Error("no page text returned");

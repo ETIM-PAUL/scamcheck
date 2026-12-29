@@ -49,7 +49,9 @@ export async function check(
   let domainKnown = false;
 
   if (text) {
-    signals.push(...textSignals(text));
+    const found = textSignals(text);
+    // The model must cite evidence for a reason, so the message itself counts when no rule fired.
+    signals.push(...(found.length ? found : [{ kind: "message_text" as const, source: "message" as const, summary: "The words of the message.", weight: 0 }]));
     checked.push("Message wording");
   }
 

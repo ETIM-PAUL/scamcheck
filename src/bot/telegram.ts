@@ -1,17 +1,20 @@
-// Calls Telegram through the Sprite connector, which adds the bot token.
-const GATEWAY = process.env.SPRITES_GATEWAY ?? "http://sprite.internal";
+// Calls Telegram through Sprite connectors, which add the bot token.
+import { connector } from "../gateway.js";
 
-let base: string | undefined;
+// Methods and files live at different addresses, so each has its own connector.
+const METHODS = "https://api.telegram.org";
+const FILES = "https://api.telegram.org/file";
 
-export async function telegram(method: string, body: unknown): Promise<void> {
+const bases = new Map<string, string>();
+async function baseFor(api: string): Promise<string> {
+  const base = bases.get(api) ?? (await connector("custom_api", api));
+  bases.set(api, base);
+  return base;
+}
+
+export async function telegram(method: string, body: unknown): Promise<unknown> {
   const form = body instanceof FormData;
-  if (!base) {
-    const list = await fetch(`${GATEWAY}/v1/gateway/list`, { signal: AbortSignal.timeout(20_000) });
-    const { connections } = (await list.json()) as { connections: { provider: string; gateway_base_url: string }[] };
-    base = connections.find((c) => c.provider === "custom_api")?.gateway_base_url;
-    if (!base) throw new Error("no Telegram connector for this Sprite");
-  }
-  const res = await fetch(`${base}/${method}`, {
+  const res = await fetch(`${await baseFor(METHODS)}/${method}`, {
     method: "POST",
     // fetch writes the multipart header itself for a form.
     headers: form ? {} : { "content-type": "application/json" },
@@ -19,6 +22,17 @@ export async function telegram(method: string, body: unknown): Promise<void> {
     signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) throw new Error(`Telegram ${method} returned ${res.status}`);
+  return ((await res.json().catch(() => null)) as { result?: unknown } | null)?.result;
+}
+
+// A file somebody sent, by the path getFile gives for it.
+export async function download(path: string, limit: number): Promise<Uint8Array<ArrayBuffer>> {
+  if (!/^[\w-]+(\/[\w.-]+)+$/.test(path) || path.includes("..")) throw new Error("unexpected file path");
+  const res = await fetch(`${await baseFor(FILES)}/${path}`, { signal: AbortSignal.timeout(30_000) });
+  if (!res.ok) throw new Error(`Telegram file download returned ${res.status}`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.length > limit) throw new Error("the file is too large");
+  return bytes;
 }
 
 export async function sendPhotos(chatId: number, photos: { image: string; caption: string }[]): Promise<void> {
@@ -30,8 +44,8 @@ export async function sendPhotos(chatId: number, photos: { image: string; captio
     form.set("photo", form.get("photo0")!);
     form.delete("photo0");
     form.set("caption", photos[0]!.caption);
-    return telegram("sendPhoto", form);
+    return void (await telegram("sendPhoto", form));
   }
   form.set("media", JSON.stringify(photos.map((p, i) => ({ type: "photo", media: `attach://photo${i}`, caption: p.caption }))));
-  return telegram("sendMediaGroup", form);
+  await telegram("sendMediaGroup", form);
 }

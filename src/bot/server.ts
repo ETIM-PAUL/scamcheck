@@ -1,6 +1,7 @@
 import http from "node:http";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { handle, type Reply, type Update } from "./handle.js";
+import { handle, heard, type Reply, type Update } from "./handle.js";
+import type { Language, Transcript } from "./voice.js";
 import type { Store } from "./store.js";
 import type { Case } from "../schema.js";
 import { naughtyPage } from "../naughty/page.js";
@@ -19,13 +20,14 @@ export type BotOptions = {
   // Looks into a saved case and returns it with a verdict, plus what to send back.
   investigate?: (record: Case) => Promise<{ record: Case; text: string; images?: string[] }>;
   sendPhotos?: (chatId: number, photos: Photo[]) => Promise<void>;
+  transcribe?: (fileId: string, mimeType: string, language: Language) => Promise<Transcript>;
   // The daily job. It runs only for a caller that holds its secret.
   daily?: { secret: string; run: () => Promise<object> };
   admin?: number; // the reviewer's chat
   botName?: string; // for the dispute links
 };
 
-export function createBot({ store, secret, key, send, investigate, sendPhotos, daily, admin, botName = "" }: BotOptions) {
+export function createBot({ store, secret, key, send, investigate, sendPhotos, transcribe, daily, admin, botName = "" }: BotOptions) {
   let checking = false;
 
   // The Sprite may pause once a request ends, so this one stays open until the work is done.
@@ -44,8 +46,16 @@ export function createBot({ store, secret, key, send, investigate, sendPhotos, d
     }
   }
 
-  async function respond(reply: Reply) {
+  async function respond(reply: Reply): Promise<void> {
     await send(reply);
+    if (reply.listen) {
+      const { fileId, mimeType, language } = reply.listen;
+      const transcript = await transcribe?.(fileId, mimeType, language).catch((error: Error) => {
+        console.error("transcription failed:", error.message);
+        return null;
+      });
+      return respond(heard(reply.chatId, reply.listen, transcript ?? null, store, key));
+    }
     if (reply.photo) await sendPhotos?.(reply.chatId, [{ image: reply.photo, caption: "What the page showed." }]);
     if (reply.notify) await send(reply.notify);
     if (reply.followUp) await send({ chatId: reply.chatId, text: reply.followUp });

@@ -4,6 +4,7 @@ import { openStore } from "./store.js";
 import { investigate } from "./investigate.js";
 import { recheck } from "../recheck/run.js";
 import { sendPhotos, telegram } from "./telegram.js";
+import { transcribe } from "./voice.js";
 import { liveSources } from "../scam/sources.js";
 
 function required(name: string): string {
@@ -26,13 +27,15 @@ if (command === "set-webhook") {
 } else {
   const store = openStore(process.env.DATABASE_PATH ?? "scamcheck.db");
   const key = required("IDENTIFIER_KEY");
-  const send = (chatId: number, text: string) =>
-    telegram("sendMessage", { chat_id: chatId, text, link_preview_options: { is_disabled: true } });
+  const send = async (chatId: number, text: string) => {
+    await telegram("sendMessage", { chat_id: chatId, text, link_preview_options: { is_disabled: true } });
+  };
   const bot = createBot({
     store,
     secret,
     key,
     sendPhotos,
+    transcribe,
     admin: Number(process.env.ADMIN_CHAT_ID) || undefined,
     botName: process.env.BOT_NAME,
     investigate: (opened) => investigate(opened, store, liveSources, key),
