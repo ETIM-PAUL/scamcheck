@@ -46,12 +46,20 @@ export const liveSources: Sources = {
   async visit(url) {
     const { BROWSER_URL, BROWSER_SECRET } = process.env;
     if (!BROWSER_URL || !BROWSER_SECRET) throw new Error("the browser is not set up");
-    const res = await fetch(new URL("/visit", BROWSER_URL), {
-      method: "POST",
-      headers: { authorization: `Bearer ${BROWSER_SECRET}`, "content-type": "application/json" },
-      body: JSON.stringify({ url }),
-      signal: AbortSignal.timeout(45_000),
-    });
+    const signal = AbortSignal.timeout(45_000);
+    const ask = () =>
+      fetch(new URL("/visit", BROWSER_URL), {
+        method: "POST",
+        headers: { authorization: `Bearer ${BROWSER_SECRET}`, "content-type": "application/json" },
+        body: JSON.stringify({ url }),
+        signal,
+      });
+    let res = await ask();
+    // The browser takes a few links at a time. Wait for a turn rather than give up.
+    while (res.status === 429 && !signal.aborted) {
+      await new Promise((done) => setTimeout(done, 3000));
+      res = await ask();
+    }
     if (!res.ok) throw new Error(`the browser returned ${res.status}`);
     return (await res.json()) as Visit;
   },
@@ -82,7 +90,9 @@ export const liveSources: Sources = {
   },
 
   async model(material) {
-    const res = await fetch(`${await connector("openai")}/v1/responses`, {
+    const url = `${await connector("openai")}/v1/responses`;
+    const signal = AbortSignal.timeout(30_000);
+    const ask = () => fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -97,8 +107,11 @@ export const liveSources: Sources = {
         ],
         text: { format: { type: "json_schema", name: "verdict", strict: true, schema: ANSWER } },
       }),
-      signal: AbortSignal.timeout(30_000),
+      signal,
     });
+    let res = await ask();
+    // A passing server error should not cost someone their answer.
+    if (res.status >= 500) res = await ask();
     if (!res.ok) throw new Error(`the model returned ${res.status}`);
     const { status, output = [] } = (await res.json()) as ModelResponse;
     if (status !== "completed") throw new Error(`the model stopped: ${status}`);

@@ -34,6 +34,9 @@ export type Reply = { chatId: number; text: string; check?: Case; followUp?: str
 
 export const PER_MINUTE = 5;
 export const PER_DAY = 30;
+// Across everyone, so many accounts together cannot run up an unlimited bill.
+export const ALL_PER_DAY = 500;
+const BUSY = "I have reached my limit of checks for today. Until I can check it, do not pay, sign in or share any code. If you already paid, send /paid.";
 // Below this the words are more guess than transcript.
 const MIN_CONFIDENCE = 0.4;
 
@@ -131,6 +134,7 @@ export function handle(update: Update, store: Store, key: string, now = Date.now
     if ((audio.duration ?? 0) > MAX_SECONDS || (audio.file_size ?? 0) > MAX_BYTES) {
       return reply(`That recording is too long for me. Send one of up to ${MAX_SECONDS / 60} minutes, or type the message.`);
     }
+    if (store.spend(now) > ALL_PER_DAY) return reply(BUSY);
     return {
       ...reply("I am listening to your voice note."),
       listen: {
@@ -147,6 +151,7 @@ export function handle(update: Update, store: Store, key: string, now = Date.now
     message.photo?.at(-1)?.file_id ??
     (message.document?.mime_type?.startsWith("image/") ? message.document.file_id : null);
   if (!raw.trim() && !fileId) return reply("Send me a message, link, screenshot or voice note to check.");
+  if (store.spend(now) > ALL_PER_DAY) return reply(BUSY);
   const type = fileId ? "screenshot" : "text";
   return openCase({ chatId, user, raw, entities, fileId, type, language: "en" }, store, key, now);
 }

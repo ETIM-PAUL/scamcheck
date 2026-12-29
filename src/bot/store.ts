@@ -17,6 +17,7 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
     CREATE TABLE IF NOT EXISTS invites (user TEXT PRIMARY KEY, chat_id INTEGER NOT NULL, code TEXT NOT NULL, expires INTEGER NOT NULL, joiner TEXT, joiner_chat INTEGER);
     CREATE TABLE IF NOT EXISTS pairs (user TEXT PRIMARY KEY, chat_id INTEGER NOT NULL, partner TEXT NOT NULL, partner_chat INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS languages (user TEXT PRIMARY KEY, language TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS spent (at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS watch (case_id TEXT PRIMARY KEY, seen TEXT NOT NULL, changed_at INTEGER NOT NULL);
   `);
   // Each pairing is two rows, one from each side.
@@ -74,6 +75,12 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
       db.prepare("INSERT INTO hits (user, at) VALUES (?, ?)").run(user, now);
       const count = db.prepare("SELECT count(*) AS n FROM hits WHERE user = ? AND at > ?");
       return { minute: Number(count.get(user, now - 60_000)!.n), day: Number(count.get(user, now - 86_400_000)!.n) };
+    },
+    // Counts one paid check and returns how many were made in the last day, by everyone.
+    spend(now: number) {
+      db.prepare("DELETE FROM spent WHERE at <= ?").run(now - 86_400_000);
+      db.prepare("INSERT INTO spent (at) VALUES (?)").run(now);
+      return Number(db.prepare("SELECT count(*) AS n FROM spent").get()!.n);
     },
     save(user: string, chatId: number, fileId: string | null, record: Case) {
       db.prepare("INSERT INTO cases (id, user, chat_id, file_id, record) VALUES (?, ?, ?, ?, ?)")

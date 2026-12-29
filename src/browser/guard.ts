@@ -27,6 +27,8 @@ export function isPublicAddress(address: string): boolean {
   return false;
 }
 
+export const MAX_LISTED = 50;
+
 export type GuardOptions = {
   // Tests only: exact "host:port" targets that may be private.
   allow?: string[];
@@ -44,7 +46,8 @@ export async function startGuard({ allow = [], resolve = resolveAll }: GuardOpti
     const addresses = net.isIP(name) ? [name] : await resolve(name);
     const allowed = allow.includes(`${host}:${port}`);
     if (!allowed && (![80, 443].includes(port) || !addresses.length || !addresses.every(isPublicAddress))) {
-      blocked.push(`${host}:${port}`);
+      // A hostile page can ask thousands of times, so only a few different targets are kept.
+      if (blocked.length < MAX_LISTED && !blocked.includes(`${host}:${port}`)) blocked.push(`${host}:${port}`);
       throw new Error("blocked");
     }
     return addresses[0]!;

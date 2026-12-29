@@ -1,6 +1,6 @@
 // What may be published about a website. Built only from fixed rule wording:
 // no message text, search results or AI reasons, any of which could carry a person's details.
-import { getDomain } from "tldts";
+import { getDomain, parse } from "tldts";
 import { SHARED_SITES } from "../family/tree.js";
 import { OFFICIAL_DOMAINS } from "../scam/rules.js";
 import type { Case, Evidence } from "../schema.js";
@@ -10,6 +10,9 @@ export type Entry = { id: string; domain: string; signs: string[]; firstSeen: st
 const PUBLIC_KINDS: Evidence["kind"][] = ["lookalike_name", "domain_age", "page_request", "redirect", "message_text"];
 
 export const defang = (domain: string) => domain.replaceAll(".", "[.]");
+// Every website name in a sentence, so that none can be tapped.
+export const defangNames = (text: string) =>
+  text.replace(/(?<![\w.-])(?:[a-z0-9-]{1,63}\.){1,10}[a-z]{2,63}/gi, (name) => (parse(name).isIcann ? defang(name) : name));
 
 // The website a case is about, if it is one that may be listed.
 export function listableDomain(record: Case): string | null {

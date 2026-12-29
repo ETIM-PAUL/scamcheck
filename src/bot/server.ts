@@ -60,7 +60,12 @@ export function createBot({ store, secret, key, send, investigate, sendPhotos, t
     if (reply.notify) await send(reply.notify);
     if (reply.followUp) await send({ chatId: reply.chatId, text: reply.followUp });
     if (!reply.check || !investigate) return;
-    const { record, text, images = [] } = await investigate(reply.check);
+    const outcome = await investigate(reply.check).catch((error: Error) => console.error("check failed:", error.name));
+    // Silence would leave the person waiting, and perhaps paying.
+    if (!outcome) {
+      return send({ chatId: reply.chatId, text: "I could not finish checking that. Do not pay, sign in or share any code until you have confirmed who sent it. You can send it again." });
+    }
+    const { record, text, images = [] } = outcome;
     // Nothing is sent or kept about a case the user has since deleted.
     if (!store.update(record)) return;
     store.saveImages(record.id, images);

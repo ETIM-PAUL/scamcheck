@@ -2,7 +2,9 @@
 // the higher one wins, so a page that fools the model cannot lower the rules' score.
 import { getDomain } from "tldts";
 import type { Case, Evidence, Risk, Screenshot, Verdict } from "../schema.js";
+import { AUTHORITIES, BANKS, CENTRAL_BANK } from "../bot/contacts.js";
 import { hash, redact } from "../bot/redact.js";
+import { defangNames } from "../naughty/entry.js";
 import { ageSignal, askedFor, injectionSignals, nameSignals, requestSignals, textSignals, type Signal } from "./rules.js";
 import type { Sources, Visit } from "./sources.js";
 
@@ -108,7 +110,11 @@ export async function check(
   }
   const unique = [...new Map(identifiers.map((i) => [`${i.kind}:${i.value}`, i])).values()];
 
-  const known = record.identifiers.filter((i) => pastHighRisk(i.value));
+  // Scam pages quote real helplines to look genuine. Those must not taint later messages.
+  const official = new Set(
+    [...BANKS, ...AUTHORITIES, CENTRAL_BANK].flatMap((c) => redact(c.lines.join("\n"), key).identifiers.map((i) => i.value)),
+  );
+  const known = record.identifiers.filter((i) => !official.has(i.value) && pastHighRisk(i.value));
   if (known.length) signals.push({ kind: "past_case", source: "database", summary: "An earlier high risk case used the same details.", weight: 45 });
   if (record.identifiers.length) checked.push("Earlier cases");
 
@@ -172,7 +178,7 @@ export function formatVerdict({ id, verdict }: Case): string {
   const list = (items: string[]) => items.map((i) => `• ${i}`).join("\n");
   return [
     `${TITLES[v.risk]} (${id})`,
-    v.reasons.length ? `Why:\n${list(v.reasons.map((r) => r.text))}` : "",
+    v.reasons.length ? `Why:\n${list(v.reasons.map((r) => defangNames(r.text)))}` : "",
     `Checked: ${v.checked.join(", ")}.`,
     `What to do:\n${list(v.nextSteps)}`,
   ].filter(Boolean).join("\n\n");

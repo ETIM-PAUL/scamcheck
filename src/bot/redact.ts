@@ -6,7 +6,8 @@ import type { Identifier } from "../schema.js";
 export const hash = (value: string, key: string) =>
   `hmac-sha256:${createHmac("sha256", key).update(value).digest("hex")}`;
 
-const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
+// Lengths are capped, as real addresses are, so crafted text cannot make this slow.
+const EMAIL = /[\w.+-]{1,64}@[\w-]{1,63}(\.[\w-]{1,63}){1,10}/g;
 // Phone, account, card and ID numbers. Money written with commas is left alone.
 const LONG_NUMBER = /\+?\(?\d(?:[ \-()]{0,2}\d){8,}/g;
 const CODE = /\b(otp|pin|code|password|cvv)\b(\s*(?:is|:|=)?\s*)\d{3,8}\b/gi;

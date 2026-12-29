@@ -1,7 +1,7 @@
 // Visit one link in a throwaway browser. It may click to the next step, but never types or sends.
 // Everything returned comes from the page and is untrusted.
 import { chromium, type Browser } from "playwright";
-import { startGuard, type GuardOptions } from "./guard.js";
+import { MAX_LISTED, startGuard, type GuardOptions } from "./guard.js";
 import { showTheTrap, type Shot } from "./trap.js";
 
 export type Field = { type: string; name: string; placeholder: string; autocomplete: string; label: string };
@@ -60,10 +60,10 @@ export async function visit(url: string, { timeoutMs = 30_000, ...guardOptions }
     });
 
     const page = await context.newPage();
-    page.on("download", (download) => result.downloads.push(download.url()));
+    page.on("download", (download) => result.downloads.length < MAX_LISTED && result.downloads.push(download.url()));
     page.on("dialog", (dialog) => void dialog.dismiss().catch(() => {}));
     page.on("request", (request) => {
-      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) result.redirects.push(request.url());
+      if (result.redirects.length < MAX_LISTED && request.isNavigationRequest() && request.frame() === page.mainFrame()) result.redirects.push(request.url());
     });
 
     await page.goto(url, { waitUntil: "load", timeout: timeoutMs });
