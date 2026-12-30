@@ -30,7 +30,7 @@ export type Update = {
 };
 export type Listen = { fileId: string; mimeType: string; language: Language; caption: string; forwarded: boolean };
 // `check` is set when there is a case to look into after replying, `listen` when there is audio to hear first.
-export type Reply = { chatId: number; text: string; check?: Case; followUp?: string; photo?: string; notify?: { chatId: number; text: string }; listen?: Listen };
+export type Reply = { chatId: number; text: string; check?: Case; followUp?: string; photo?: string; notify?: { chatId: number; text: string }; listen?: Listen; report?: Case };
 
 export const PER_MINUTE = 5;
 export const PER_DAY = 30;
@@ -53,7 +53,7 @@ Never send me a PIN, password, one-time code or recovery phrase.`;
 
 const SECRET_WARNING = "That looks like a private key or recovery phrase, so I have not saved it. Delete your message and never share it. If you gave it to a website, move your funds to a new wallet now.";
 
-const WELCOME = `Forward me a suspicious message, link, screenshot or voice note and I will open a case.\nFor voice notes in Hausa or Yoruba, send /language.\n\n${PRIVACY}`;
+const WELCOME = `Forward me a suspicious message, link, screenshot or voice note and I will open a case.\nFor voice notes in Hausa or Yoruba, send /language.\nTo help take a scam website down, send /report.\n\n${PRIVACY}`;
 
 export function handle(update: Update, store: Store, key: string, now = Date.now(), admin?: number, bot = ""): Reply | null {
   const message = update.message;
@@ -116,6 +116,11 @@ export function handle(update: Update, store: Store, key: string, now = Date.now
     return { ...reply(answer.text), ...(answer.notify && { notify: answer.notify }) };
   }
   if (command === "/start" || command === "/help") return reply(WELCOME);
+  if (command === "/report") {
+    const target = store.casesFor(user).filter((c) => c.verdict?.risk === "high" && c.input.links.length && (!arg || c.id === arg)).at(-1);
+    if (!target) return reply("I have no high risk website of yours to report. Send me the link first.");
+    return { ...reply("Finding who can take it down…"), report: target };
+  }
   if (command === "/privacy") return reply(PRIVACY);
   if (command === "/language") {
     const wanted = Object.entries(LANGUAGES).find(([code, name]) => [code, name.toLowerCase()].includes(arg.toLowerCase()));

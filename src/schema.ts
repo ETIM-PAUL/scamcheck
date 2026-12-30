@@ -18,6 +18,7 @@ export const Evidence = z.strictObject({
     "web_result",
     "past_case",
     "page_request",
+    "data_destination",
     "message_text",
     "token_approval",
     "visit_failed",
@@ -50,7 +51,7 @@ export const Screenshot = z.strictObject({
 
 export const Alert = z.strictObject({
   id,
-  reason: z.enum(["page_changed", "moved", "risk_raised"]),
+  reason: z.enum(["page_changed", "moved", "risk_raised", "offline"]),
   text: z.string().min(1),
   createdAt: time,
   sentAt: time.nullable(),

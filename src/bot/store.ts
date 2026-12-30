@@ -18,6 +18,7 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
     CREATE TABLE IF NOT EXISTS pairs (user TEXT PRIMARY KEY, chat_id INTEGER NOT NULL, partner TEXT NOT NULL, partner_chat INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS languages (user TEXT PRIMARY KEY, language TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS spent (at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS down (case_id TEXT PRIMARY KEY, times INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS watch (case_id TEXT PRIMARY KEY, seen TEXT NOT NULL, changed_at INTEGER NOT NULL);
   `);
   // Each pairing is two rows, one from each side.
@@ -101,6 +102,14 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
       mkdirSync(join(files, caseId), { recursive: true });
       images.forEach((image, i) => writeFileSync(join(files, caseId, `${i + 1}.png`), Buffer.from(image, "base64")));
     },
+    // How many checks in a row this case's link has failed to open.
+    markDown(caseId: string): number {
+      db.prepare("INSERT INTO down (case_id, times) VALUES (?, 1) ON CONFLICT (case_id) DO UPDATE SET times = times + 1").run(caseId);
+      return Number(db.prepare("SELECT times FROM down WHERE case_id = ?").get(caseId)!.times);
+    },
+    markUp(caseId: string) {
+      db.prepare("DELETE FROM down WHERE case_id = ?").run(caseId);
+    },
     saveWatch(caseId: string, seen: Snapshot[], changedAt: number) {
       db.prepare("INSERT OR REPLACE INTO watch (case_id, seen, changed_at) VALUES (?, ?, ?)").run(caseId, JSON.stringify(seen), changedAt);
     },
@@ -121,6 +130,11 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
         };
       });
     },
+    // Closed cases still owed an alert.
+    unsentClosed: () =>
+      db.prepare(`SELECT chat_id, record FROM cases WHERE json_extract(record, '$.status') = 'closed'
+        AND EXISTS (SELECT 1 FROM json_each(record, '$.alerts') WHERE json_extract(value, '$.sentAt') IS NULL) LIMIT 100`)
+        .all().map((row) => ({ chatId: Number(row.chat_id), record: Case.parse(JSON.parse(String(row.record))) })),
     riskyCases: (): Case[] =>
       db.prepare("SELECT record FROM cases WHERE json_extract(record, '$.verdict.risk') IN ('high', 'suspicious')")
         .all().map((row) => Case.parse(JSON.parse(String(row.record)))),
@@ -159,6 +173,7 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
       for (const row of db.prepare("SELECT id FROM cases WHERE user = ?").all(user)) {
         rmSync(join(files, String(row.id)), { recursive: true, force: true });
         db.prepare("DELETE FROM watch WHERE case_id = ?").run(String(row.id));
+        db.prepare("DELETE FROM down WHERE case_id = ?").run(String(row.id));
       }
       db.prepare("DELETE FROM languages WHERE user = ?").run(user);
       return Number(db.prepare("DELETE FROM cases WHERE user = ?").run(user).changes);

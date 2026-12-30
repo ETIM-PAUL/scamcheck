@@ -2,8 +2,9 @@
 import { createBot } from "./server.js";
 import { openStore } from "./store.js";
 import { investigate } from "./investigate.js";
+import { takedownReport } from "../takedown/report.js";
 import { recheck } from "../recheck/run.js";
-import { sendPhotos, telegram } from "./telegram.js";
+import { sendPhotos, sendVideo, telegram } from "./telegram.js";
 import { transcribe } from "./voice.js";
 import { liveSources } from "../scam/sources.js";
 
@@ -35,6 +36,8 @@ if (command === "set-webhook") {
     secret,
     key,
     sendPhotos,
+    sendVideo,
+    report: takedownReport,
     transcribe,
     admin: Number(process.env.ADMIN_CHAT_ID) || undefined,
     botName: process.env.BOT_NAME,

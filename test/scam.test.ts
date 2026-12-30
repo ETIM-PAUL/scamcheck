@@ -98,7 +98,7 @@ test("rules alone catch most of the test set without false alarms", () => {
 
 test("the browser service needs its secret", async () => {
   const secret = "b".repeat(32);
-  const server = createBrowserService(secret, async (url) => ({ ...page(), url, shots: [{ image: Buffer.from("hi"), asks: [], caption: "c" }] }));
+  const server = createBrowserService(secret, async (url) => ({ ...page(), replay: null, url, shots: [{ image: Buffer.from("hi"), asks: [], caption: "c" }] }));
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const post = (authorization: string) => fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/visit`, {
     method: "POST", headers: { authorization }, body: JSON.stringify({ url: "http://a.test" }),

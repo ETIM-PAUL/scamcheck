@@ -21,8 +21,8 @@ export function createBrowserService(secret: string, open: typeof visit = visit,
     req.on("end", async () => {
       running++;
       try {
-        const { shots, ...result } = await open(String(JSON.parse(body).url));
-        send(200, { ...result, shots: shots.map((s) => ({ ...s, image: s.image.toString("base64") })) });
+        const { shots, replay, ...result } = await open(String(JSON.parse(body).url));
+        send(200, { ...result, replay: replay?.toString("base64") ?? null, shots: shots.map((s) => ({ ...s, image: s.image.toString("base64") })) });
       } catch {
         send(400);
       } finally {

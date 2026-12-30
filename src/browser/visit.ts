@@ -3,6 +3,8 @@
 import { chromium, type Browser } from "playwright";
 import { MAX_LISTED, startGuard, type GuardOptions } from "./guard.js";
 import { showTheTrap, type Shot } from "./trap.js";
+import { findDestinations, MAX_SCRIPT, MAX_SCRIPTS, type Clues, type Destination } from "./destinations.js";
+import { makeReplay, type Frame } from "./replay.js";
 
 export type Field = { type: string; name: string; placeholder: string; autocomplete: string; label: string };
 
@@ -18,6 +20,9 @@ export type VisitResult = {
   blocked: string[];
   downloads: string[];
   error: string | null;
+  status?: number | null; // what the server answered for the first page
+  destinations?: Destination[]; // where typed details would be sent
+  replay?: Buffer | null; // a video of the steps, when the page asks for something
 };
 
 export type VisitOptions = GuardOptions & { timeoutMs?: number };
@@ -25,7 +30,7 @@ export type VisitOptions = GuardOptions & { timeoutMs?: number };
 export async function visit(url: string, { timeoutMs = 30_000, ...guardOptions }: VisitOptions = {}): Promise<VisitResult> {
   const result: VisitResult = {
     url, finalUrl: null, redirects: [], title: "", text: "", fields: [], design: [],
-    shots: [], blocked: [], downloads: [], error: null,
+    shots: [], blocked: [], downloads: [], error: null, status: null, destinations: [], replay: null,
   };
   if (!["http:", "https:"].includes(URL.parse(url)?.protocol ?? "")) {
     return { ...result, error: "only http and https links can be visited" };
@@ -35,6 +40,9 @@ export async function visit(url: string, { timeoutMs = 30_000, ...guardOptions }
   result.blocked = guard.blocked;
   let browser: Browser | undefined;
   let timer: NodeJS.Timeout | undefined;
+  const frames: Frame[] = [];
+  const clues: Clues = { actions: [], code: [] };
+  const scripts: Promise<unknown>[] = [];
 
   const work = async () => {
     // A new browser and profile for every case.
@@ -66,14 +74,20 @@ export async function visit(url: string, { timeoutMs = 30_000, ...guardOptions }
       if (result.redirects.length < MAX_LISTED && request.isNavigationRequest() && request.frame() === page.mainFrame()) result.redirects.push(request.url());
     });
 
-    await page.goto(url, { waitUntil: "load", timeout: timeoutMs });
+    context.on("response", (response) => {
+      if (response.request().resourceType() !== "script" || scripts.length >= MAX_SCRIPTS) return;
+      scripts.push(response.text().then((text) => clues.code.push(text.slice(0, MAX_SCRIPT))).catch(() => {}));
+    });
+    const response = await page.goto(url, { waitUntil: "load", timeout: timeoutMs });
+    result.status = response?.status() ?? null;
     await page.waitForTimeout(1500); // let scripts redirect or draw
     result.finalUrl = page.url();
     result.title = (await page.title()).slice(0, 300);
     result.design = await page.locator("body *").evaluateAll((elements) =>
       [...new Set(elements.slice(0, 3000).map((el) => `${el.tagName}.${el.getAttribute("class") ?? ""}`.slice(0, 80)))].slice(0, 500),
     );
-    await showTheTrap(context, page, result.shots, result);
+    await showTheTrap(context, page, result.shots, result, frames, clues);
+    await Promise.all(scripts);
   };
 
   try {
@@ -91,6 +105,9 @@ export async function visit(url: string, { timeoutMs = 30_000, ...guardOptions }
     await browser?.close().catch(() => {});
     guard.close();
   }
+  if (result.finalUrl) result.destinations = findDestinations(result.finalUrl, clues);
+  // Only a page that asks for something is a trap worth replaying.
+  if (result.shots.some((s) => s.asks.length)) result.replay = await makeReplay(frames);
   result.redirects = result.redirects.filter((u) => u !== new URL(url).href);
   return result;
 }

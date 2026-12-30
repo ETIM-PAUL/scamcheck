@@ -7,7 +7,7 @@ import type { Case, Evidence } from "../schema.js";
 
 export type Entry = { id: string; domain: string; signs: string[]; firstSeen: string; approvedAt: string; image: boolean };
 
-const PUBLIC_KINDS: Evidence["kind"][] = ["lookalike_name", "domain_age", "page_request", "redirect", "message_text"];
+const PUBLIC_KINDS: Evidence["kind"][] = ["lookalike_name", "domain_age", "page_request", "data_destination", "redirect", "message_text"];
 
 export const defang = (domain: string) => domain.replaceAll(".", "[.]");
 // Every website name in a sentence, so that none can be tapped.

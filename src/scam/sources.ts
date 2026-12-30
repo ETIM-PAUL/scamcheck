@@ -3,7 +3,7 @@ import type { VisitResult } from "../browser/visit.js";
 import type { Shot } from "../browser/trap.js";
 import { connector } from "../gateway.js";
 
-export type Visit = Omit<VisitResult, "shots"> & { shots: (Omit<Shot, "image"> & { image: string })[] };
+export type Visit = Omit<VisitResult, "shots" | "replay"> & { replay?: string | null } & { shots: (Omit<Shot, "image"> & { image: string })[] };
 export type WebResult = { url: string; title: string; description: string };
 export type ModelAnswer = { score: number; reasons: { text: string; evidenceIds: string[] }[] };
 export type Sources = {

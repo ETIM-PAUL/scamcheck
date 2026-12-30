@@ -35,6 +35,14 @@ export async function download(path: string, limit: number): Promise<Uint8Array<
   return bytes;
 }
 
+export async function sendVideo(chatId: number, video: string, caption: string): Promise<void> {
+  const form = new FormData();
+  form.set("chat_id", String(chatId));
+  form.set("caption", caption);
+  form.set("video", new Blob([Buffer.from(video, "base64")], { type: "video/mp4" }), "trap.mp4");
+  await telegram("sendVideo", form);
+}
+
 export async function sendPhotos(chatId: number, photos: { image: string; caption: string }[]): Promise<void> {
   const form = new FormData();
   form.set("chat_id", String(chatId));

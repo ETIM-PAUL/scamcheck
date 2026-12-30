@@ -29,7 +29,7 @@ after(() => {
 // The real browser against a test site we can change.
 const sources: Sources = {
   visit: async (url) => {
-    const { shots, ...result } = await visit(url, { allow: [host] });
+    const { shots, replay: _, ...result } = await visit(url, { allow: [host] });
     return { ...result, shots: shots.map((s) => ({ ...s, image: s.image.toString("base64") })) };
   },
   domainAgeDays: async () => null,

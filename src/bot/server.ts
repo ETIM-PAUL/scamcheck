@@ -18,8 +18,11 @@ export type BotOptions = {
   key: string;
   send: (reply: Reply) => Promise<void>;
   // Looks into a saved case and returns it with a verdict, plus what to send back.
-  investigate?: (record: Case) => Promise<{ record: Case; text: string; images?: string[] }>;
+  investigate?: (record: Case) => Promise<{ record: Case; text: string; images?: string[]; replay?: string | null }>;
   sendPhotos?: (chatId: number, photos: Photo[]) => Promise<void>;
+  sendVideo?: (chatId: number, video: string, caption: string) => Promise<void>;
+  // Returns the messages that help someone get a website taken down.
+  report?: (record: Case) => Promise<string[]>;
   transcribe?: (fileId: string, mimeType: string, language: Language) => Promise<Transcript>;
   // The daily job. It runs only for a caller that holds its secret.
   daily?: { secret: string; run: () => Promise<object> };
@@ -27,7 +30,7 @@ export type BotOptions = {
   botName?: string; // for the dispute links
 };
 
-export function createBot({ store, secret, key, send, investigate, sendPhotos, transcribe, daily, admin, botName = "" }: BotOptions) {
+export function createBot({ store, secret, key, send, investigate, sendPhotos, sendVideo, report, transcribe, daily, admin, botName = "" }: BotOptions) {
   let checking = false;
 
   // The Sprite may pause once a request ends, so this one stays open until the work is done.
@@ -59,13 +62,16 @@ export function createBot({ store, secret, key, send, investigate, sendPhotos, t
     if (reply.photo) await sendPhotos?.(reply.chatId, [{ image: reply.photo, caption: "What the page showed." }]);
     if (reply.notify) await send(reply.notify);
     if (reply.followUp) await send({ chatId: reply.chatId, text: reply.followUp });
+    if (reply.report && report) {
+      for (const text of await report(reply.report)) await send({ chatId: reply.chatId, text });
+    }
     if (!reply.check || !investigate) return;
     const outcome = await investigate(reply.check).catch((error: Error) => console.error("check failed:", error.name));
     // Silence would leave the person waiting, and perhaps paying.
     if (!outcome) {
       return send({ chatId: reply.chatId, text: "I could not finish checking that. Do not pay, sign in or share any code until you have confirmed who sent it. You can send it again." });
     }
-    const { record, text, images = [] } = outcome;
+    const { record, text, images = [], replay } = outcome;
     // Nothing is sent or kept about a case the user has since deleted.
     if (!store.update(record)) return;
     store.saveImages(record.id, images);
@@ -75,7 +81,14 @@ export function createBot({ store, secret, key, send, investigate, sendPhotos, t
     if (alert) await send(alert).catch((error: Error) => console.error("family alert failed:", error.message));
     // The trap is shown only when there is one to warn about.
     const risk = record.verdict?.risk;
-    if (sendPhotos && images.length && (risk === "high" || risk === "suspicious")) {
+    if (risk !== "high" && risk !== "suspicious") return;
+    // The video says it best. The still pictures stand in if it cannot be made or sent.
+    if (replay && sendVideo) {
+      const sentIt = await sendVideo(reply.chatId, replay, "What would have happened if you had tapped the link. Boxes marked in red are what it wants from you.")
+        .then(() => true, (error: Error) => (console.error("replay not sent:", error.message), false));
+      if (sentIt) return;
+    }
+    if (sendPhotos && images.length) {
       await sendPhotos(reply.chatId, images.map((image, i) => ({ image, caption: record.screenshots[i]!.caption })));
     }
   }

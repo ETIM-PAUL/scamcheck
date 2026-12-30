@@ -6,6 +6,7 @@ import { AUTHORITIES, BANKS, CENTRAL_BANK } from "../bot/contacts.js";
 import { hash, redact } from "../bot/redact.js";
 import { defangNames } from "../naughty/entry.js";
 import { ageSignal, askedFor, injectionSignals, nameSignals, requestSignals, textSignals, type Signal } from "./rules.js";
+import type { Destination } from "../browser/destinations.js";
 import type { Sources, Visit } from "./sources.js";
 
 export const HIGH = 70;
@@ -19,6 +20,18 @@ const NEXT_STEPS: Record<Risk, string[]> = {
   not_enough_information: ["Treat it with care until it can be checked.", "Send the link or the message text if you have it."],
 };
 
+function destinationSignal({ kind, host }: Destination, url: string): Signal {
+  const [where, weight] = ({
+    telegram: ["a private Telegram bot", 60],
+    discord: ["a private Discord channel", 60],
+    email: ["an email inbox", 35],
+    google_script: ["someone's own Google script", 35],
+    form_service: [`${host}, a general-purpose form collector`, 35],
+    other_site: [`a different website, ${host}`, 25],
+  } as const)[kind];
+  return { kind: "data_destination", source: "browser", summary: `The page's code is set to send what you type to ${where}.`, weight, url };
+}
+
 const within = <T>(ms: number, work: Promise<T>): Promise<T> => {
   let timer: NodeJS.Timeout;
   return Promise.race([work, new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error("took too long")), ms)))])
@@ -29,7 +42,7 @@ export async function check(
   record: Case,
   sources: Sources,
   { key, pastHighRisk = () => false, deadlineMs = DEADLINE_MS }: { key: string; pastHighRisk?: (value: string) => boolean; deadlineMs?: number },
-): Promise<{ record: Case; screenshots: string[]; visit: Visit | null }> {
+): Promise<{ record: Case; screenshots: string[]; replay: string | null; visit: Visit | null }> {
   const started = Date.now();
   const left = () => Math.max(1, deadlineMs - (Date.now() - started));
   const tried = async <T>(work: () => Promise<T>, limit = left()): Promise<T | null> => {
@@ -74,6 +87,8 @@ export async function check(
       visit = page;
       checked.push("What the page asks for", "Redirects");
       const asks = askedFor(page.fields);
+      // Where details would go only matters on a page that asks for some.
+      if (asks.length) signals.push(...(page.destinations ?? []).map((d) => destinationSignal(d, link)));
       signals.push(...requestSignals(asks, link), ...injectionSignals(`${page.title}\n${page.text}`));
       const end = page.finalUrl ? new URL(page.finalUrl) : null;
       if (end && (getDomain(end.hostname) ?? end.hostname) !== domain) {
@@ -164,6 +179,7 @@ export async function check(
       },
     },
     screenshots: images,
+    replay: visit?.replay ?? null,
     visit,
   };
 }
@@ -173,12 +189,16 @@ const TITLES: Record<Risk, string> = {
   no_warning_signs: "⚪ No warning signs found", not_enough_information: "❔ Not enough information",
 };
 
-export function formatVerdict({ id, verdict }: Case): string {
-  const v = verdict!;
+export function formatVerdict(record: Case): string {
+  const { id } = record;
+  const v = record.verdict!;
   const list = (items: string[]) => items.map((i) => `• ${i}`).join("\n");
+  const goes = record.evidence.filter((e) => e.kind === "data_destination").map((e) => e.summary);
+  const why = v.reasons.map((r) => r.text).filter((text) => !goes.includes(text));
   return [
     `${TITLES[v.risk]} (${id})`,
-    v.reasons.length ? `Why:\n${list(v.reasons.map((r) => defangNames(r.text)))}` : "",
+    goes.length ? `📤 Where your details would go:\n${list(goes.map(defangNames))}` : "",
+    why.length ? `Why:\n${list(why.map(defangNames))}` : "",
     `Checked: ${v.checked.join(", ")}.`,
     `What to do:\n${list(v.nextSteps)}`,
   ].filter(Boolean).join("\n\n");
