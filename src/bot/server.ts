@@ -1,6 +1,6 @@
 import http from "node:http";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { handle, heard, type Reply, type Update } from "./handle.js";
+import { handle, heard, seen, type Reply, type Update } from "./handle.js";
 import type { Language, Transcript } from "./voice.js";
 import type { Store } from "./store.js";
 import type { Case } from "../schema.js";
@@ -24,13 +24,14 @@ export type BotOptions = {
   // Returns the messages that help someone get a website taken down.
   report?: (record: Case) => Promise<string[]>;
   transcribe?: (fileId: string, mimeType: string, language: Language) => Promise<Transcript>;
+  readImage?: (fileId: string, mimeType: string) => Promise<string>;
   // The daily job. It runs only for a caller that holds its secret.
   daily?: { secret: string; run: () => Promise<object> };
   admin?: number; // the reviewer's chat
   botName?: string; // for the dispute links
 };
 
-export function createBot({ store, secret, key, send, investigate, sendPhotos, sendVideo, report, transcribe, daily, admin, botName = "" }: BotOptions) {
+export function createBot({ store, secret, key, send, investigate, sendPhotos, sendVideo, report, transcribe, readImage, daily, admin, botName = "" }: BotOptions) {
   let checking = false;
 
   // The Sprite may pause once a request ends, so this one stays open until the work is done.
@@ -58,6 +59,13 @@ export function createBot({ store, secret, key, send, investigate, sendPhotos, s
         return null;
       });
       return respond(heard(reply.chatId, reply.listen, transcript ?? null, store, key));
+    }
+    if (reply.look) {
+      const words = await readImage?.(reply.look.fileId, reply.look.mimeType).catch((error: Error) => {
+        console.error("screenshot not read:", error.message);
+        return null;
+      });
+      return respond(seen(reply.chatId, reply.look, words ?? null, store, key));
     }
     if (reply.photo) await sendPhotos?.(reply.chatId, [{ image: reply.photo, caption: "What the page showed." }]);
     if (reply.notify) await send(reply.notify);

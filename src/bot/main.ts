@@ -6,6 +6,7 @@ import { takedownReport } from "../takedown/report.js";
 import { recheck } from "../recheck/run.js";
 import { sendPhotos, sendVideo, telegram } from "./telegram.js";
 import { transcribe } from "./voice.js";
+import { readImage } from "./screenshot.js";
 import { liveSources } from "../scam/sources.js";
 
 function required(name: string): string {
@@ -39,6 +40,7 @@ if (command === "set-webhook") {
     sendVideo,
     report: takedownReport,
     transcribe,
+    readImage,
     admin: Number(process.env.ADMIN_CHAT_ID) || undefined,
     botName: process.env.BOT_NAME,
     investigate: (opened) => investigate(opened, store, liveSources, key),

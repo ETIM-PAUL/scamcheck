@@ -8,7 +8,7 @@ import { compare, snapshotOf } from "./snapshot.js";
 
 export const QUIET_DAYS = 14;
 const PER_RUN = 100;
-const DOWN_TIMES = 2; // days in a row before a site is called offline
+const DOWN_TIMES = 2; // failed checks in a row before a site is called offline
 const KNOWN_GOOD = "https://example.com";
 const RANK: Record<Risk, number> = { not_enough_information: 0, no_warning_signs: 1, suspicious: 2, high: 3 };
 
@@ -17,7 +17,7 @@ export const worthWatching = (record: Case) =>
 
 function message(record: Case, reason: Alert["reason"], domain: string): string {
   if (reason === "offline") {
-    return `🎉 The scam you flagged (${record.id}) no longer opens. I could not reach it two days in a row, so it may have been taken down. It can come back, so still do not trust it.`;
+    return `🎉 The scam you flagged (${record.id}) no longer opens. I could not reach it on my last two checks, so it may have been taken down. It can come back, so still do not trust it.`;
   }
   const what = {
     moved: `now leads to a different website, ${domain.replaceAll(".", "[.]")}`,

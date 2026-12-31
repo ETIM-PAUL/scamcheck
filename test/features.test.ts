@@ -90,7 +90,7 @@ test("/report is offered only for your own high risk website", async () => {
   store.close();
 });
 
-test("a scam that stops opening is announced once, after two days", async () => {
+test("a scam that stops opening is announced once, after two failed checks", async () => {
   const store = openStore(":memory:");
   store.save("u", 7, null, highCase());
   const look = (over: Partial<Visit> = {}): Visit => ({

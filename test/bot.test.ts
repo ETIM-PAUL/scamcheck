@@ -1,7 +1,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
-import { handle, PER_MINUTE, type Reply, type Update } from "../src/bot/handle.js";
+import { handle, seen, PER_MINUTE, type Reply, type Update } from "../src/bot/handle.js";
 import { cleanLink, hash, redact } from "../src/bot/redact.js";
 import { createBot } from "../src/bot/server.js";
 import { openStore } from "../src/bot/store.js";
@@ -57,7 +57,9 @@ test("accepts links, hidden links and screenshots", () => {
   const link = "http://bad.test/a?email=ada@example.com&id=7";
   handle(update(3, { text: link, entities: [{ type: "url", offset: 0, length: link.length }] }), store, key);
   handle(update(3, { text: "click here", entities: [{ type: "text_link", offset: 0, length: 10, url: "http://hidden.test" }] }), store, key);
-  handle(update(3, { photo: [{ file_id: "small" }, { file_id: "big" }] }), store, key);
+  const photo = handle(update(3, { photo: [{ file_id: "small" }, { file_id: "big" }] }), store, key)!;
+  assert.equal(photo.look?.fileId, "big");
+  seen(photo.chatId, photo.look!, "Claim your prize now", store, key);
   const [first, second, third] = store.casesFor(user(3));
   assert.deepEqual([first!.input.type, first!.input.links], ["link", ["http://bad.test/a?email=removed&id=7"]]);
   assert.deepEqual(second!.input.links, ["http://hidden.test/"]);

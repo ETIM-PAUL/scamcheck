@@ -6,6 +6,7 @@ import { isSecret } from "../wallet/explain.js";
 import { dispute, review, type Answer } from "../naughty/review.js";
 import { draftReport, methodIn, saysTheyPaid, urgentSteps, type Method } from "./paid.js";
 import { cleanLink, hash, redact } from "./redact.js";
+import { IMAGE_TYPES, MAX_IMAGE_BYTES } from "./screenshot.js";
 import { family } from "./shield.js";
 import type { Store } from "./store.js";
 import { LANGUAGES, MAX_BYTES, MAX_SECONDS, type Language, type Transcript } from "./voice.js";
@@ -29,8 +30,10 @@ export type Update = {
   };
 };
 export type Listen = { fileId: string; mimeType: string; language: Language; caption: string; forwarded: boolean };
-// `check` is set when there is a case to look into after replying, `listen` when there is audio to hear first.
-export type Reply = { chatId: number; text: string; check?: Case; followUp?: string; photo?: string; notify?: { chatId: number; text: string }; listen?: Listen; report?: Case };
+export type Look = { fileId: string; mimeType: string; caption: string; entities: Entity[] };
+// `check` is set when there is a case to look into after replying, `listen` when there is audio to hear first,
+// `look` when there is a picture to read first.
+export type Reply = { chatId: number; text: string; check?: Case; followUp?: string; photo?: string; notify?: { chatId: number; text: string }; listen?: Listen; look?: Look; report?: Case };
 
 export const PER_MINUTE = 5;
 export const PER_DAY = 30;
@@ -44,6 +47,7 @@ export const PRIVACY = `Privacy
 - I save what you send so I can check it and warn you if it changes.
 - I remove phone numbers, account and card numbers, emails and codes before saving. Names may remain.
 - Voice notes are sent to a speech-to-text service. I do not keep the audio, only the words.
+- Screenshots are sent to an AI service to be read. I do not keep a copy of the picture, only the words.
 - Links and text may be sent to web search and AI services to be checked.
 - Send /forget to delete your cases.
 - Send /paid if you have already paid or shared details.
@@ -152,13 +156,45 @@ export function handle(update: Update, store: Store, key: string, now = Date.now
     };
   }
 
-  const fileId =
-    message.photo?.at(-1)?.file_id ??
-    (message.document?.mime_type?.startsWith("image/") ? message.document.file_id : null);
+  const picture = message.photo?.at(-1) as File | undefined;
+  const document = message.document?.mime_type?.startsWith("image/") ? message.document : undefined;
+  const image = picture ?? document;
+  const fileId = image?.file_id;
   if (!raw.trim() && !fileId) return reply("Send me a message, link, screenshot or voice note to check.");
   if (store.spend(now) > ALL_PER_DAY) return reply(BUSY);
-  const type = fileId ? "screenshot" : "text";
-  return openCase({ chatId, user, raw, entities, fileId, type, language: "en" }, store, key, now);
+  if (!image) return openCase({ chatId, user, raw, entities, fileId: null, type: "text", language: "en" }, store, key, now);
+  const mimeType = document?.mime_type ?? "image/jpeg";
+  if (!IMAGE_TYPES.includes(mimeType) || (image.file_size ?? 0) > MAX_IMAGE_BYTES) {
+    return reply("I cannot open that picture. Send it as a photo, or type the message.");
+  }
+  return { ...reply("I am reading your screenshot."), look: { fileId: image.file_id, mimeType, caption: raw, entities } };
+}
+
+// What to say once a screenshot has been read, or could not be.
+export function seen(chatId: number, look: Look, words: string | null, store: Store, key: string, now = Date.now()): Reply {
+  const reply = (text: string): Reply => ({ chatId, text });
+  const read = words?.trim() ?? "";
+  if (isSecret(read)) return reply(SECRET_WARNING);
+  // A caption is still worth checking when the picture gives nothing.
+  if (!read && !look.caption.trim()) {
+    return reply(words === null ? "I could not read that screenshot just now. Please type the message or link instead." : "I found no words in that picture. Send the message text or link instead.");
+  }
+  const start = look.caption ? look.caption.length + 1 : 0;
+  const raw = [look.caption, read].filter(Boolean).join("\n");
+  const entities = [...look.entities, ...writtenLinks(read).map((e) => ({ ...e, offset: e.offset + start }))];
+  const user = hash(String(chatId), key);
+  const opened = openCase({ chatId, user, raw, entities, fileId: look.fileId, type: "screenshot", language: "en" }, store, key, now);
+  const heading = read
+    ? `I read this from your screenshot: “${quote(read, key, 600)}”\n\nIf that is wrong, type the message or link and I will check that instead.`
+    : "I could not read the picture, so I am checking the words you sent with it.";
+  return { ...opened, text: `${heading}\n\n${opened.text}` };
+}
+
+// Personal details are removed before words are repeated back, and website names are written so that they cannot be tapped.
+function quote(words: string, key: string, limit: number): string {
+  const clean = redact(words, key).text;
+  const shown = writtenLinks(clean).reduceRight((t, e) => t.slice(0, e.offset) + t.slice(e.offset, e.offset + e.length).replaceAll(".", "[.]") + t.slice(e.offset + e.length), clean);
+  return shown.length > limit ? `${shown.slice(0, limit)}…` : shown;
 }
 
 // What to say once a voice note has been heard, or could not be.
@@ -179,17 +215,13 @@ export function heard(chatId: number, listen: Listen, transcript: Transcript | n
     };
   }
   const raw = [listen.caption, said].filter(Boolean).join("\n");
-  const opened = openCase({ chatId, user, raw, entities: spokenLinks(raw), fileId: null, type: "voice", language: listen.language }, store, key, now);
-  // Personal details are removed before the words are repeated back.
-  // Website names are written so that they cannot be tapped.
-  const clean = redact(said, key).text;
-  const shown = spokenLinks(clean).reduceRight((t, e) => t.slice(0, e.offset) + t.slice(e.offset, e.offset + e.length).replaceAll(".", "[.]") + t.slice(e.offset + e.length), clean);
-  return { ...opened, text: `I heard: “${shown.length > 1500 ? `${shown.slice(0, 1500)}…` : shown}”\n\nIf that is wrong, type what was said and I will check that instead.\n\n${opened.text}` };
+  const opened = openCase({ chatId, user, raw, entities: writtenLinks(raw), fileId: null, type: "voice", language: listen.language }, store, key, now);
+  return { ...opened, text: `I heard: “${quote(said, key, 1500)}”\n\nIf that is wrong, type what was said and I will check that instead.\n\n${opened.text}` };
 }
 
-// Speech has no links to tap, so website names are picked out of the words, to be opened like any other.
-function spokenLinks(text: string): Entity[] {
-  return [...text.matchAll(/(?<![@\w.-])(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[\w./-]*[\w/])?/gi)]
+// Words that were spoken or pictured have no links to tap, so web addresses are picked out, to be opened like any other.
+function writtenLinks(text: string): Entity[] {
+  return [...text.matchAll(/(?<![@\w.-])(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?![\w@-])(?:\/[^\s<>"'“”]*[^\s<>"'“”.,;:!?)\]])?/gi)]
     .filter((m) => parse(m[0]).isIcann)
     .map((m) => ({ type: "url", offset: m.index, length: m[0].length }));
 }
@@ -241,7 +273,7 @@ function openCase({ chatId, user, raw, entities, fileId, type, language }: Recei
   };
   store.save(user, chatId, fileId, record);
   if (!record.input.text && !links.length) {
-    return reply(`I have saved this as ${record.id}, but I cannot read screenshots yet. Send the message text or link from it.`);
+    return reply(`I have saved this as ${record.id}, but there is nothing in it I can check. Send the message text or link.`);
   }
   return {
     ...reply(`I have saved this as ${record.id} and I am checking it. Until you hear back, do not pay, sign in or share any code.`),
