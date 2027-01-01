@@ -14,6 +14,7 @@ Built for [Hack-mas](https://fly.io/hackmas/).
 2. You get a risk level, the reasons, where your details would go, and a short replay of the trap.
 3. Send `/report` for takedown contacts and a draft abuse report.
 4. Send `https://scamcheck-demo-ykwd.sprites.app/gift` to see it linked to the first scam.
+5. Send `Remote job, 50,000 naira daily. Pay 5,000 registration fee to start.` to see what the scammer may ask for next.
 
 ## What it does
 
@@ -21,6 +22,7 @@ Built for [Hack-mas](https://fly.io/hackmas/).
 - **Opens links for you** in a sandboxed browser on a separate Sprite, without typing real details.
 - **Replays the trap** as a short video, marking each field the page asks for.
 - **Shows where details would go**, such as a Telegram bot or another website, based on the page's code.
+- **Predicts the next move.** When a risky message fits one of 8 common scams, it says which step this is and what the scammer may ask for next. This needs Pinecone.
 - **Helps take sites down** with registrar, hosting and police contacts and a draft report that you send.
 - **Keeps watching** and tells you when a flagged page changes or stops opening.
 - **Gives urgent steps** to anyone who has already paid or shared details.
@@ -42,7 +44,7 @@ Telegram ──> scamcheck-core (bot, database) ──> scamcheck-browser (opens
 | `scamcheck-browser` | Visits links, takes screenshots, makes the replay | No user data and no connectors |
 | `scamcheck-demo` | Serves the invented scam page | Nothing |
 
-The risk level comes from fixed rules (domain age, what the page asks for, where it sends it, earlier cases) and an AI review. The higher score wins. The Sprites sleep when idle and wake on a message.
+The risk level comes from fixed rules (domain age, what the page asks for, where it sends it, earlier cases) and an AI review. The higher score wins. Similar cases and predicted steps never change it. The Sprites sleep when idle and wake on a message.
 
 ## Commands
 
@@ -126,7 +128,13 @@ sprite-env services create browser --cmd bash --args "-lc,cd /home/sprite/scamch
 node --env-file=.env dist/src/bot/main.js set-webhook https://<bot sprite address>
 ```
 
-7. For the daily recheck, set the GitHub variable `RECHECK_URL` (`https://<bot sprite address>/recheck`) and the secret `RECHECK_SECRET`.
+7. If you use Pinecone, load the scam steps into the index, on the bot Sprite. Run it again whenever `src/scam/playbook.ts` changes:
+
+```sh
+node --env-file=.env dist/src/bot/main.js seed-playbooks
+```
+
+8. For the daily recheck, set the GitHub variable `RECHECK_URL` (`https://<bot sprite address>/recheck`) and the secret `RECHECK_SECRET`.
 
 ## Tests
 
