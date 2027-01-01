@@ -4,7 +4,7 @@ import { redact } from "../bot/redact.js";
 import type { Store } from "../bot/store.js";
 import { defang, listableDomain, publicSigns } from "./entry.js";
 
-export type Answer = { text: string; photo?: { caseId: string }; notify?: string };
+export type Answer = { text: string; photo?: { caseId: string }; notify?: string; listed?: string };
 
 function next(store: Store): Answer {
   const waiting = store.riskyCases().find((c) => {
@@ -27,7 +27,7 @@ function next(store: Store): Answer {
 export function review(command: string, arg: string, store: Store, now: number): Answer {
   if (command === "/review") return next(store);
   if (command === "/remove") {
-    return { text: store.removeEntry(arg) ? "Removed from the Naughty List." : "No listed entry with that ID." };
+    return { text: store.removeEntry(arg) ? "Removed from the Naughty List. If you saved its evidence in Box, delete it there too." : "No listed entry with that ID." };
   }
   const record = store.riskyCases().find((c) => c.id === arg);
   const domain = record && listableDomain(record);
@@ -39,7 +39,7 @@ export function review(command: string, arg: string, store: Store, now: number):
     approved ? "listed" : "rejected",
     record.id,
   );
-  return { text: approved ? `Listed ${defang(domain)} as suspected (entry ${id}).` : `Rejected. ${defang(domain)} will not be asked about again.` };
+  return { ...(approved && { listed: domain }), text: approved ? `Listed ${defang(domain)} as suspected (entry ${id}).` : `Rejected. ${defang(domain)} will not be asked about again.` };
 }
 
 export function dispute(entryId: string, reason: string, store: Store, key: string): Answer {

@@ -5,6 +5,7 @@ import type { Language, Transcript } from "./voice.js";
 import type { Store } from "./store.js";
 import type { Case } from "../schema.js";
 import { naughtyPage } from "../naughty/page.js";
+import type { Ask } from "../campaign/commands.js";
 import { alertFor } from "./shield.js";
 import { hash } from "./redact.js";
 
@@ -25,15 +26,18 @@ export type BotOptions = {
   sendVideo?: (chatId: number, video: string, caption: string) => Promise<void>;
   // Returns the messages that help someone get a website taken down.
   report?: (record: Case) => Promise<string[]>;
+  // The reviewer's campaign work. Returns what to send back.
+  campaigns?: (ask: Ask) => Promise<string[]>;
   transcribe?: (fileId: string, mimeType: string, language: Language) => Promise<Transcript>;
   readImage?: (fileId: string, mimeType: string) => Promise<string>;
+  deep?: (url: string) => Promise<string>;
   // The daily job. It runs only for a caller that holds its secret.
   daily?: { secret: string; run: () => Promise<object> };
   admin?: number; // the reviewer's chat
   botName?: string; // for the dispute links
 };
 
-export function createBot({ store, secret, key, send, investigate, sendPhotos, sendVideo, report, transcribe, readImage, daily, admin, botName = "", tidy }: BotOptions) {
+export function createBot({ store, secret, key, send, investigate, sendPhotos, sendVideo, report, transcribe, readImage, daily, admin, botName = "", tidy, campaigns, deep }: BotOptions) {
   let checking = false;
 
   // The Sprite may pause once a request ends, so this one stays open until the work is done.
@@ -69,11 +73,22 @@ export function createBot({ store, secret, key, send, investigate, sendPhotos, s
       });
       return respond(seen(reply.chatId, reply.look, words ?? null, store, key));
     }
+    if (reply.deep) {
+      const text = await deep?.(reply.deep).catch((error: Error) => (console.error("closer look failed:", error.message), null));
+      return send({ chatId: reply.chatId, text: text ?? "I could not take a closer look just now. Please try again. Until then, do not sign in or share any code there." });
+    }
     if (reply.photo) await sendPhotos?.(reply.chatId, [{ image: reply.photo, caption: "What the page showed." }]);
     if (reply.notify) await send(reply.notify);
     if (reply.followUp) await send({ chatId: reply.chatId, text: reply.followUp });
     if (reply.report && report) {
       for (const text of await report(reply.report)) await send({ chatId: reply.chatId, text });
+    }
+    if (reply.campaign && campaigns) {
+      const texts = await campaigns(reply.campaign).catch((error: Error) => {
+        console.error("campaign failed:", error.message);
+        return ["That did not work just now. You can send the command again."];
+      });
+      for (const text of texts) await send({ chatId: reply.chatId, text });
     }
     if (!reply.check || !investigate) return;
     const outcome = await investigate(reply.check).catch((error: Error) => console.error("check failed:", error.name));

@@ -40,8 +40,11 @@ const resolveAll = async (host: string) => (await lookup(host, { all: true })).m
 export async function startGuard({ allow = [], resolve = resolveAll }: GuardOptions = {}) {
   const blocked: string[] = [];
   const sockets = new Set<Duplex>();
+  // Once sealed, nothing leaves again.
+  let sealed = false;
 
   async function check(host: string, port: number): Promise<string> {
+    if (sealed) throw new Error("blocked");
     const name = host.replace(/^\[|\]$/g, "");
     const addresses = net.isIP(name) ? [name] : await resolve(name);
     const allowed = allow.includes(`${host}:${port}`);
@@ -50,6 +53,8 @@ export async function startGuard({ allow = [], resolve = resolveAll }: GuardOpti
       if (blocked.length < MAX_LISTED && !blocked.includes(`${host}:${port}`)) blocked.push(`${host}:${port}`);
       throw new Error("blocked");
     }
+    // Sealed while the name was being looked up.
+    if (sealed) throw new Error("blocked");
     return addresses[0]!;
   }
 
@@ -82,6 +87,7 @@ export async function startGuard({ allow = [], resolve = resolveAll }: GuardOpti
       const port = Number(url.port || 80);
       const address = await check(url.hostname, port);
       const upstream = net.connect(port, address, () => {
+        if (sealed) return void upstream.destroy();
         client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
         upstream.write(head);
         upstream.pipe(client).pipe(upstream);
@@ -99,6 +105,10 @@ export async function startGuard({ allow = [], resolve = resolveAll }: GuardOpti
   return {
     url: `http://127.0.0.1:${(server.address() as net.AddressInfo).port}`,
     blocked,
+    seal() {
+      sealed = true;
+      for (const socket of sockets) socket.destroy();
+    },
     close() {
       for (const socket of sockets) socket.destroy();
       server.close();

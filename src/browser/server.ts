@@ -2,15 +2,16 @@
 import http from "node:http";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { visit } from "./visit.js";
+import { deepVisit } from "./deep.js";
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
-export function createBrowserService(secret: string, open: typeof visit = visit, maxAtOnce = 2) {
+export function createBrowserService(secret: string, open: typeof visit = visit, maxAtOnce = 2, deep: typeof deepVisit = deepVisit) {
   let running = 0;
   return http.createServer((req, res) => {
     const send = (status: number, body?: unknown) =>
       void res.writeHead(status, { "content-type": "application/json" }).end(body ? JSON.stringify(body) : undefined);
-    if (req.method !== "POST" || req.url !== "/visit") return send(404);
+    if (req.method !== "POST" || !["/visit", "/deep"].includes(req.url ?? "")) return send(404);
     if (!timingSafeEqual(digest(req.headers.authorization ?? ""), digest(`Bearer ${secret}`))) return send(401);
     if (running >= maxAtOnce) return send(429);
     let body = "";
@@ -21,7 +22,9 @@ export function createBrowserService(secret: string, open: typeof visit = visit,
     req.on("end", async () => {
       running++;
       try {
-        const { shots, replay, ...result } = await open(String(JSON.parse(body).url));
+        const link = String(JSON.parse(body).url);
+        if (req.url === "/deep") return send(200, await deep(link));
+        const { shots, replay, ...result } = await open(link);
         send(200, { ...result, replay: replay?.toString("base64") ?? null, shots: shots.map((s) => ({ ...s, image: s.image.toString("base64") })) });
       } catch {
         send(400);

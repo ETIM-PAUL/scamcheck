@@ -20,6 +20,7 @@ Built for [Hack-mas](https://fly.io/hackmas/).
 
 - **Checks messages, links, screenshots and voice notes.** It shows what it read from a screenshot, then opens any link in it. Voice notes can be in English, Hausa or Yoruba. Replies are in English.
 - **Opens links for you** in a sandboxed browser on a separate Sprite, without typing real details.
+- **Takes a closer look** with `/deep`: what the page loads and calls, its libraries, what it does to your device, and where it tries to send what you type. It types made-up details with the network cut off.
 - **Replays the trap** as a short video, marking each field the page asks for.
 - **Shows where details would go**, such as a Telegram bot or another website, based on the page's code.
 - **Predicts the next move.** When a risky message fits one of 8 common scams, it says which step this is and what the scammer may ask for next. This needs Pinecone.
@@ -52,6 +53,7 @@ The risk level comes from fixed rules (domain age, what the page asks for, where
 |---|---|
 | `/start`, `/help` | Introduction and privacy notice |
 | `/paid`, `/bank`, `/card`, `/crypto`, `/password` | Urgent steps if you already paid or shared details |
+| `/deep <link>` | What the website does behind the page |
 | `/report` | Takedown contacts and a draft report for your latest high risk link |
 | `/family`, `/leave` | Set up or end Family Shield |
 | `/language` | Choose the language of your voice notes |

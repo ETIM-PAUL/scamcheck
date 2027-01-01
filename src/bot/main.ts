@@ -3,12 +3,16 @@
 import { createBot } from "./server.js";
 import { openStore } from "./store.js";
 import { investigate } from "./investigate.js";
-import { takedownReport } from "../takedown/report.js";
+import { liveLookups, takedownReport } from "../takedown/report.js";
+import { box } from "../campaign/box.js";
+import { campaigns } from "../campaign/commands.js";
 import { recheck } from "../recheck/run.js";
 import { sendPhotos, sendVideo, telegram } from "./telegram.js";
 import { transcribe } from "./voice.js";
 import { readImage } from "./screenshot.js";
-import { liveSources } from "../scam/sources.js";
+import { formatDeep } from "./deep.js";
+import type { DeepReport } from "../browser/deep.js";
+import { askBrowser, liveSources } from "../scam/sources.js";
 import { seed } from "../scam/playbook.js";
 import { pinecone, tidy } from "../family/similar.js";
 
@@ -47,8 +51,10 @@ if (command === "set-webhook") {
     sendPhotos,
     sendVideo,
     report: takedownReport,
+    campaigns: (ask) => campaigns(ask, { store, sources: liveSources, lookups: liveLookups, drive: box, key, index }),
     transcribe,
     readImage,
+    deep: async (link) => formatDeep((await askBrowser("/deep", link)) as DeepReport),
     admin: Number(process.env.ADMIN_CHAT_ID) || undefined,
     botName: process.env.BOT_NAME,
     investigate: (opened) => investigate(opened, store, liveSources, key, index),

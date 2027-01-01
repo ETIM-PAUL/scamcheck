@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import type { Site } from "../campaign/group.js";
 import type { Entry } from "../naughty/entry.js";
 import { dirname, join } from "node:path";
 import { Case } from "../schema.js";
@@ -23,8 +24,10 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
     CREATE TABLE IF NOT EXISTS watch (case_id TEXT PRIMARY KEY, seen TEXT NOT NULL, changed_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS indexed (case_id TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS unindex (case_id TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS sites (id TEXT PRIMARY KEY, site TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS places (case_id TEXT PRIMARY KEY, playbook TEXT NOT NULL, step INTEGER NOT NULL);
   `);
+  const siteFolder = (id: string) => join(files, "sites", id.replace(/[^\w-]/g, ""));
   // Each pairing is two rows, one from each side.
   const partnerOf = (user: string) => {
     const row = db.prepare("SELECT partner, partner_chat FROM pairs WHERE user = ?").get(user);
@@ -181,7 +184,30 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
         .all().map((row) => JSON.parse(String(row.entry)) as Entry),
     removeEntry(id: string) {
       rmSync(join(files, "naughty", `${id.replace(/[^\w-]/g, "")}.png`), { force: true });
+      if (db.prepare("DELETE FROM sites WHERE id = ?").run(id).changes) {
+        rmSync(siteFolder(id), { recursive: true, force: true });
+        db.prepare("INSERT OR IGNORE INTO unindex (case_id) VALUES (?)").run(id);
+      }
       return db.prepare("UPDATE naughty SET status = 'rejected' WHERE id = ? AND status = 'listed'").run(id).changes === 1;
+    },
+    // Evidence from our own visit to a listed website. It holds nothing about who reported it.
+    saveSite(site: Site, images: string[], replay: string | null): boolean {
+      if (!db.prepare("SELECT 1 FROM naughty WHERE id = ? AND status = 'listed'").get(site.id)) return false;
+      const folder = siteFolder(site.id);
+      rmSync(folder, { recursive: true, force: true });
+      mkdirSync(folder, { recursive: true });
+      images.forEach((image, i) => writeFileSync(join(folder, `${i + 1}.png`), Buffer.from(image, "base64")));
+      if (replay) writeFileSync(join(folder, "replay.mp4"), Buffer.from(replay, "base64"));
+      db.prepare("INSERT OR REPLACE INTO sites (id, site) VALUES (?, ?)").run(site.id, JSON.stringify(site));
+      return true;
+    },
+    // Oldest approval first.
+    sites: (): Site[] =>
+      db.prepare("SELECT s.site FROM sites s JOIN naughty n ON n.id = s.id WHERE n.status = 'listed' ORDER BY json_extract(n.entry, '$.approvedAt'), n.id")
+        .all().map((row) => JSON.parse(String(row.site)) as Site),
+    siteFiles(id: string): { name: string; data: Buffer }[] {
+      const folder = siteFolder(id);
+      return existsSync(folder) ? readdirSync(folder).sort().map((name) => ({ name, data: readFileSync(join(folder, name)) })) : [];
     },
     // Only pictures of entries that are on the list right now.
     entryImage(id: string): Buffer | null {

@@ -10,7 +10,7 @@ export type Index = {
   // Cases live in the default namespace; the scam playbooks have their own.
   search(vector: number[], namespace?: string): Promise<{ id: string; score: number }[]>;
   save(items: { id: string; vector: number[] }[], namespace?: string): Promise<void>;
-  remove(ids: string[]): Promise<void>;
+  remove(ids: string[], namespace?: string): Promise<void>;
 };
 
 // Cosine similarity at which two texts count as the same story. Not yet measured on real cases.
@@ -38,7 +38,11 @@ export async function remember(id: string, vector: number[], store: Store, index
 export async function tidy(store: Store, index: Index): Promise<void> {
   const ids = store.toUnindex();
   if (!ids.length) return;
-  await index.remove(ids);
+  // Pages of listed websites are kept apart from people's cases.
+  const pages = ids.filter((id) => id.startsWith("n_"));
+  const cases = ids.filter((id) => !id.startsWith("n_"));
+  if (cases.length) await index.remove(cases);
+  if (pages.length) await index.remove(pages, "pages");
   store.unindexed(ids);
 }
 
@@ -69,8 +73,8 @@ export function pinecone(name: string): Index {
     async save(items, namespace) {
       await call("/vectors/upsert", { vectors: items.map(({ id, vector }) => ({ id, values: vector })), namespace });
     },
-    async remove(ids) {
-      await call("/vectors/delete", { ids });
+    async remove(ids, namespace) {
+      await call("/vectors/delete", { ids, namespace });
     },
   };
 }

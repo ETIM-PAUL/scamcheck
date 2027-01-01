@@ -38,6 +38,10 @@ const within = <T>(ms: number, work: Promise<T>): Promise<T> => {
     .finally(() => clearTimeout(timer));
 };
 
+// Scam pages quote real helplines to look genuine. Those must not link them to anything.
+export const officialNumbers = (key: string) =>
+  new Set([...BANKS, ...AUTHORITIES, CENTRAL_BANK].flatMap((c) => redact(c.lines.join("\n"), key).identifiers.map((i) => i.value)));
+
 export async function check(
   record: Case,
   sources: Sources,
@@ -125,10 +129,7 @@ export async function check(
   }
   const unique = [...new Map(identifiers.map((i) => [`${i.kind}:${i.value}`, i])).values()];
 
-  // Scam pages quote real helplines to look genuine. Those must not taint later messages.
-  const official = new Set(
-    [...BANKS, ...AUTHORITIES, CENTRAL_BANK].flatMap((c) => redact(c.lines.join("\n"), key).identifiers.map((i) => i.value)),
-  );
+  const official = officialNumbers(key);
   const known = record.identifiers.filter((i) => !official.has(i.value) && pastHighRisk(i.value));
   if (known.length) signals.push({ kind: "past_case", source: "database", summary: "An earlier high risk case used the same details.", weight: 45 });
   if (record.identifiers.length) checked.push("Earlier cases");

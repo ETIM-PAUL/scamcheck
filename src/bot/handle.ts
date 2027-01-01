@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { parse } from "tldts";
 import type { Case, Identifier } from "../schema.js";
 import { isSecret } from "../wallet/explain.js";
+import type { Ask } from "../campaign/commands.js";
 import { dispute, review, type Answer } from "../naughty/review.js";
 import { draftReport, methodIn, saysTheyPaid, urgentSteps, type Method } from "./paid.js";
 import { cleanLink, hash, redact } from "./redact.js";
@@ -33,7 +34,7 @@ export type Listen = { fileId: string; mimeType: string; language: Language; cap
 export type Look = { fileId: string; mimeType: string; caption: string; entities: Entity[] };
 // `check` is set when there is a case to look into after replying, `listen` when there is audio to hear first,
 // `look` when there is a picture to read first.
-export type Reply = { chatId: number; text: string; check?: Case; followUp?: string; photo?: string; notify?: { chatId: number; text: string }; listen?: Listen; look?: Look; report?: Case };
+export type Reply = { chatId: number; text: string; check?: Case; followUp?: string; photo?: string; notify?: { chatId: number; text: string }; listen?: Listen; look?: Look; report?: Case; campaign?: Ask; deep?: string };
 
 export const PER_MINUTE = 5;
 export const PER_DAY = 30;
@@ -53,12 +54,12 @@ export const PRIVACY = `Privacy
 - Send /forget to delete your cases.
 - Send /paid if you have already paid or shared details.
 - With Family Shield (/family), a relative you accept is told your risk level, never your message.
-- A website you send may be listed publicly as suspected, after a person approves it. Nothing about you is listed.
+- A website you send may be listed publicly as suspected, after a person approves it. Nothing about you is listed. Evidence from my own visit to it may be kept in a file service to report it.
 Never send me a PIN, password, one-time code or recovery phrase.`;
 
 const SECRET_WARNING = "That looks like a private key or recovery phrase, so I have not saved it. Delete your message and never share it. If you gave it to a website, move your funds to a new wallet now.";
 
-const WELCOME = `Forward me a suspicious message, link, screenshot or voice note and I will open a case.\nFor voice notes in Hausa or Yoruba, send /language.\nTo help take a scam website down, send /report.\n\n${PRIVACY}`;
+const WELCOME = `Forward me a suspicious message, link, screenshot or voice note and I will open a case.\nFor voice notes in Hausa or Yoruba, send /language.\nTo help take a scam website down, send /report.\nTo see what a website does behind the page, send /deep and the link.\n\n${PRIVACY}`;
 
 export function handle(update: Update, store: Store, key: string, now = Date.now(), admin?: number, bot = ""): Reply | null {
   const message = update.message;
@@ -85,10 +86,14 @@ export function handle(update: Update, store: Store, key: string, now = Date.now
 
   // The reviewer is recognised by their chat, which only Telegram can vouch for.
   const [, arg = "", ...rest] = raw.trim().split(/\s+/);
+  const campaign = chatId === admin && ({ "/campaigns": "list", "/campaign": "show", "/pack": "pack" } as const)[command ?? ""];
+  if (campaign) {
+    return { ...reply(campaign === "pack" ? "Saving the evidence in Box…" : "Looking at the listed websites…"), campaign: { do: campaign, arg } };
+  }
   if (chatId === admin && /^\/(review|approve|reject|remove)$/.test(command ?? "")) {
     const answer: Answer = review(command!, arg, store, now);
     const photo = answer.photo && store.caseImage(answer.photo.caseId);
-    return { ...reply(answer.text), ...(photo && { photo }) };
+    return { ...reply(answer.text), ...(photo && { photo }), ...(answer.listed && { campaign: { do: "collect" as const, arg: answer.listed } }) };
   }
 
   // Urgent help comes before the rate limit, and before anything that could be slow.
@@ -125,6 +130,12 @@ export function handle(update: Update, store: Store, key: string, now = Date.now
     const target = store.casesFor(user).filter((c) => c.verdict?.risk === "high" && c.input.links.length && (!arg || c.id === arg)).at(-1);
     if (!target) return reply("I have no high risk website of yours to report. Send me the link first.");
     return { ...reply("Finding who can take it down…"), report: target };
+  }
+  if (command === "/deep") {
+    const link = arg ? cleanLink(arg) : store.casesFor(user).filter((c) => c.input.links.length).at(-1)?.input.links[0];
+    if (!link) return reply("Send /deep followed by a link, or send me the link first.");
+    if (store.spend(now) > ALL_PER_DAY) return reply(BUSY);
+    return { ...reply("Taking a closer look. This takes up to half a minute."), deep: link };
   }
   if (command === "/privacy") return reply(PRIVACY);
   if (command === "/language") {
