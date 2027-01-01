@@ -4,6 +4,7 @@ import { handle, heard, seen, type Reply, type Update } from "./handle.js";
 import type { Language, Transcript } from "./voice.js";
 import type { Store } from "./store.js";
 import type { Case } from "../schema.js";
+import { landingPage } from "../landing/page.js";
 import { naughtyPage } from "../naughty/page.js";
 import type { Ask } from "../campaign/commands.js";
 import { alertFor } from "./shield.js";
@@ -122,14 +123,14 @@ export function createBot({ store, secret, key, send, investigate, sendPhotos, s
   return http.createServer((req, res) => {
     const end = (status: number) => void res.writeHead(status).end();
     if (req.method === "GET" && req.url === "/health") return end(200);
-    // The public pages: only what a reviewer approved.
+    // The public pages: the front page, and the list of what a reviewer approved.
     if (req.method === "GET" && /^\/(naughty)?$/.test(req.url ?? "")) {
       res.writeHead(200, {
         "content-type": "text/html; charset=utf-8",
         "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'",
         "x-content-type-options": "nosniff",
       });
-      return void res.end(naughtyPage(store.listed(), botName));
+      return void res.end(req.url === "/" ? landingPage(botName) : naughtyPage(store.listed(), botName));
     }
     const picture = req.method === "GET" && /^\/naughty\/img\/(n_\w+)\.png$/.exec(req.url ?? "");
     if (picture) {
