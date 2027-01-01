@@ -26,14 +26,14 @@ Built for [Hack-mas](https://fly.io/hackmas/).
 - **Gives urgent steps** to anyone who has already paid or shared details.
 - **Family Shield** tells a relative you accept your risk level, never your message.
 - **Naughty List** publishes scam websites after a person approves them.
-- **Links scams together** by website, phone number, account or page design.
+- **Links scams together** by website, phone number, account or page design, and by similar wording if Pinecone is set up.
 
 ## How it works
 
 ```
 Telegram ──> scamcheck-core (bot, database) ──> scamcheck-browser (opens the link)
                   │
-                  └── Sprite connectors: OpenAI, Deepgram, Firecrawl, Telegram
+                  └── Sprite connectors: OpenAI, Deepgram, Firecrawl, Telegram, Pinecone
 ```
 
 | Sprite | Job | Holds |
@@ -64,6 +64,7 @@ The risk level comes from fixed rules (domain age, what the page asks for, where
 - Phone numbers, account and card numbers, emails and codes are removed before a case is saved. Names may remain.
 - Text from messages and pages is treated as evidence, never as instructions.
 - The browser can reach public addresses only.
+- With Pinecone on, it receives a case id and an embedding of the redacted wording of risky cases, never the text. `/forget` deletes them.
 - API keys stay in Sprite connectors, not in the code.
 
 It can miss scams. Some pages hide where details go, and a page that no longer opens has not necessarily been taken down.
@@ -93,6 +94,7 @@ npm run wallet -- <calldata>                    # explain a wallet request
    - OpenAI
    - Deepgram
    - Firecrawl
+   - Pinecone (optional). First create a dense index in Pinecone with 1536 dimensions and the cosine metric.
    - Custom API `https://api.telegram.org`, with the token in the path as `bot{token}`
    - Custom API `https://api.telegram.org/file`, with the token in the path as `bot{token}`
 3. Copy `src`, `test`, `package.json`, `package-lock.json` and `tsconfig.json` to `/home/sprite/scamcheck` on each, then run `npm ci && npx tsc` there. On the browser Sprite, also install `ffmpeg` and Chromium (`npx playwright install --with-deps chromium`).
@@ -106,6 +108,7 @@ npm run wallet -- <calldata>                    # explain a wallet request
 | `BROWSER_SECRET` | both | 32+ random characters shared by the two |
 | `RECHECK_SECRET` | bot | 32+ random characters for the daily recheck (optional) |
 | `ADMIN_CHAT_ID` | bot | Telegram chat that may approve list entries (optional) |
+| `PINECONE_INDEX` | bot | Name of the Pinecone index, to link similarly worded cases (optional) |
 | `BOT_NAME` | bot | Bot username, for invitation and dispute links |
 
 5. Start the services and make both URLs public:
