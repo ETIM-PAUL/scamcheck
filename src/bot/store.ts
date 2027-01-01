@@ -20,6 +20,8 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
     CREATE TABLE IF NOT EXISTS spent (at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS down (case_id TEXT PRIMARY KEY, times INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS watch (case_id TEXT PRIMARY KEY, seen TEXT NOT NULL, changed_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS indexed (case_id TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS unindex (case_id TEXT PRIMARY KEY);
   `);
   // Each pairing is two rows, one from each side.
   const partnerOf = (user: string) => {
@@ -97,6 +99,17 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
         // Websites and page designs are weaker: they are reported by the family tree but add no score.
         return c.verdict?.risk === "high" && c.identifiers.some((i) => !["domain", "page_design"].includes(i.kind) && i.value === value);
       }),
+    hasCase: (id: string) => db.prepare("SELECT 1 FROM cases WHERE id = ?").get(id) !== undefined,
+    // Which cases the search index holds. False if the case has been deleted.
+    markIndexed: (id: string) =>
+      db.prepare("INSERT OR REPLACE INTO indexed (case_id) SELECT id FROM cases WHERE id = ?").run(id).changes === 1,
+    queueUnindex(id: string) {
+      db.prepare("INSERT OR IGNORE INTO unindex (case_id) VALUES (?)").run(id);
+    },
+    toUnindex: (): string[] => db.prepare("SELECT case_id FROM unindex LIMIT 1000").all().map((row) => String(row.case_id)),
+    unindexed(ids: string[]) {
+      for (const id of ids) db.prepare("DELETE FROM unindex WHERE case_id = ?").run(id);
+    },
     saveImages(caseId: string, images: string[]) {
       if (!images.length) return;
       mkdirSync(join(files, caseId), { recursive: true });
@@ -174,6 +187,8 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
         rmSync(join(files, String(row.id)), { recursive: true, force: true });
         db.prepare("DELETE FROM watch WHERE case_id = ?").run(String(row.id));
         db.prepare("DELETE FROM down WHERE case_id = ?").run(String(row.id));
+        db.prepare("INSERT OR IGNORE INTO unindex (case_id) SELECT case_id FROM indexed WHERE case_id = ?").run(String(row.id));
+        db.prepare("DELETE FROM indexed WHERE case_id = ?").run(String(row.id));
       }
       db.prepare("DELETE FROM languages WHERE user = ?").run(user);
       return Number(db.prepare("DELETE FROM cases WHERE user = ?").run(user).changes);

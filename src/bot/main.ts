@@ -8,6 +8,7 @@ import { sendPhotos, sendVideo, telegram } from "./telegram.js";
 import { transcribe } from "./voice.js";
 import { readImage } from "./screenshot.js";
 import { liveSources } from "../scam/sources.js";
+import { pinecone, tidy } from "../family/similar.js";
 
 function required(name: string): string {
   const value = process.env[name];
@@ -32,6 +33,8 @@ if (command === "set-webhook") {
   const send = async (chatId: number, text: string) => {
     await telegram("sendMessage", { chat_id: chatId, text, link_preview_options: { is_disabled: true } });
   };
+  // Without an index name, cases are linked by exact details only.
+  const index = process.env.PINECONE_INDEX ? pinecone(process.env.PINECONE_INDEX) : undefined;
   const bot = createBot({
     store,
     secret,
@@ -43,7 +46,8 @@ if (command === "set-webhook") {
     readImage,
     admin: Number(process.env.ADMIN_CHAT_ID) || undefined,
     botName: process.env.BOT_NAME,
-    investigate: (opened) => investigate(opened, store, liveSources, key),
+    investigate: (opened) => investigate(opened, store, liveSources, key, index),
+    ...(index && { tidy: () => tidy(store, index) }),
     send: ({ chatId, text }) => send(chatId, text),
     ...(process.env.RECHECK_SECRET && {
       daily: { secret: required("RECHECK_SECRET"), run: () => recheck({ store, sources: liveSources, send, key }) },

@@ -49,6 +49,7 @@ export const PRIVACY = `Privacy
 - Voice notes are sent to a speech-to-text service. I do not keep the audio, only the words.
 - Screenshots are sent to an AI service to be read. I do not keep a copy of the picture, only the words.
 - Links and text may be sent to web search and AI services to be checked.
+- For risky cases, a numeric fingerprint of the wording may be kept in a search service to spot similar scams. /forget deletes it.
 - Send /forget to delete your cases.
 - Send /paid if you have already paid or shared details.
 - With Family Shield (/family), a relative you accept is told your risk level, never your message.

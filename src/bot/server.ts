@@ -18,7 +18,9 @@ export type BotOptions = {
   key: string;
   send: (reply: Reply) => Promise<void>;
   // Looks into a saved case and returns it with a verdict, plus what to send back.
-  investigate?: (record: Case) => Promise<{ record: Case; text: string; images?: string[]; replay?: string | null }>;
+  investigate?: (record: Case) => Promise<{ record: Case; text: string; images?: string[]; replay?: string | null; remember?: () => Promise<void> }>;
+  // Finishes deletions owed to outside services.
+  tidy?: () => Promise<void>;
   sendPhotos?: (chatId: number, photos: Photo[]) => Promise<void>;
   sendVideo?: (chatId: number, video: string, caption: string) => Promise<void>;
   // Returns the messages that help someone get a website taken down.
@@ -31,7 +33,7 @@ export type BotOptions = {
   botName?: string; // for the dispute links
 };
 
-export function createBot({ store, secret, key, send, investigate, sendPhotos, sendVideo, report, transcribe, readImage, daily, admin, botName = "" }: BotOptions) {
+export function createBot({ store, secret, key, send, investigate, sendPhotos, sendVideo, report, transcribe, readImage, daily, admin, botName = "", tidy }: BotOptions) {
   let checking = false;
 
   // The Sprite may pause once a request ends, so this one stays open until the work is done.
@@ -79,11 +81,12 @@ export function createBot({ store, secret, key, send, investigate, sendPhotos, s
     if (!outcome) {
       return send({ chatId: reply.chatId, text: "I could not finish checking that. Do not pay, sign in or share any code until you have confirmed who sent it. You can send it again." });
     }
-    const { record, text, images = [], replay } = outcome;
+    const { record, text, images = [], replay, remember } = outcome;
     // Nothing is sent or kept about a case the user has since deleted.
     if (!store.update(record)) return;
     store.saveImages(record.id, images);
     await send({ chatId: reply.chatId, text });
+    await remember?.().catch((error: Error) => console.error("case not indexed:", error.message));
     // Looked up now, not before the check, so leaving stops an alert already on its way.
     const alert = record.verdict && alertFor(hash(String(reply.chatId), key), record.verdict.risk, store);
     if (alert) await send(alert).catch((error: Error) => console.error("family alert failed:", error.message));
@@ -144,6 +147,7 @@ export function createBot({ store, secret, key, send, investigate, sendPhotos, s
         return end(200);
       }
       end(200);
+      tidy?.().catch((error: Error) => console.error("not yet deleted:", error.message));
       if (reply) respond(reply).catch((error: Error) => console.error("reply failed:", error.message));
     });
   });
