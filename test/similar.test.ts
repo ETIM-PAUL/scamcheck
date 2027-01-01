@@ -17,9 +17,9 @@ let next = 0;
 function fake(score = 0.9) {
   const saved = new Set<string>();
   const index: Index = {
-    embed: async () => [1],
+    embed: async (texts) => texts.map(() => [1]),
     search: async () => [...saved].map((id) => ({ id, score })),
-    save: async (id) => void saved.add(id),
+    save: async (items) => items.forEach(({ id }) => saved.add(id)),
     remove: async (ids) => ids.forEach((id) => saved.delete(id)),
   };
   return { saved, index };
@@ -79,10 +79,10 @@ test("a case forgotten while it is being uploaded does not stay in the index", a
   const opened = handle({ update_id: ++next, message: { chat: { id: 1, type: "private" }, text: first } } as Update, store, key)!.check!;
   await remember(opened.id, [1], store, {
     ...index,
-    save: async (id, vector) => {
+    save: async (items) => {
       handle({ update_id: ++next, message: { chat: { id: 1, type: "private" }, text: "/forget" } } as Update, store, key);
       await tidy(store, index);
-      await index.save(id, vector);
+      await index.save(items);
     },
   });
   assert.equal(saved.size, 0);
@@ -98,7 +98,7 @@ test("calls Pinecone and the embedding model through their connectors", async (t
     return Response.json({ data: [{ embedding: [1] }], matches: [{ id: "case_a", score: 1 }] });
   });
   const index = pinecone("cases");
-  await index.save("case_a", await index.embed("words"));
+  await index.save([{ id: "case_a", vector: (await index.embed(["words"]))[0]! }]);
   assert.deepEqual(await index.search([1]), [{ id: "case_a", score: 1 }]);
   await index.remove(["case_a"]);
   assert.deepEqual(calls, [

@@ -6,9 +6,10 @@ import { connector } from "../gateway.js";
 import type { Case } from "../schema.js";
 
 export type Index = {
-  embed(text: string): Promise<number[]>;
-  search(vector: number[]): Promise<{ id: string; score: number }[]>;
-  save(id: string, vector: number[]): Promise<void>;
+  embed(texts: string[]): Promise<number[][]>;
+  // Cases live in the default namespace; the scam playbooks have their own.
+  search(vector: number[], namespace?: string): Promise<{ id: string; score: number }[]>;
+  save(items: { id: string; vector: number[] }[], namespace?: string): Promise<void>;
   remove(ids: string[]): Promise<void>;
 };
 
@@ -27,7 +28,7 @@ export function wording(record: Case, pageText: string, key: string): string | n
 // Saved only while the case still exists, so /forget cannot be outrun by a slow upload.
 export async function remember(id: string, vector: number[], store: Store, index: Index): Promise<void> {
   if (!store.markIndexed(id)) return;
-  await index.save(id, vector);
+  await index.save([{ id, vector }]);
   if (store.hasCase(id)) return;
   store.queueUnindex(id);
   await tidy(store, index);
@@ -57,16 +58,16 @@ export function pinecone(name: string): Index {
   const call = <T>(path: string, body: object) =>
     post<T>("pinecone", `/indexes/${encodeURIComponent(name)}${path}`, body, { "x-pinecone-api-version": "2025-10" });
   return {
-    async embed(text) {
-      const { data } = await post<{ data: { embedding: number[] }[] }>("openai", "/v1/embeddings", { model: "text-embedding-3-small", input: text });
-      return data[0]!.embedding;
+    async embed(texts) {
+      const { data } = await post<{ data: { embedding: number[] }[] }>("openai", "/v1/embeddings", { model: "text-embedding-3-small", input: texts });
+      return data.map((d) => d.embedding);
     },
-    async search(vector) {
-      const { matches = [] } = await call<{ matches?: { id: string; score: number }[] }>("/query", { vector, topK: 10 });
+    async search(vector, namespace) {
+      const { matches = [] } = await call<{ matches?: { id: string; score: number }[] }>("/query", { vector, topK: 10, namespace });
       return matches;
     },
-    async save(id, values) {
-      await call("/vectors/upsert", { vectors: [{ id, values }] });
+    async save(items, namespace) {
+      await call("/vectors/upsert", { vectors: items.map(({ id, vector }) => ({ id, values: vector })), namespace });
     },
     async remove(ids) {
       await call("/vectors/delete", { ids });

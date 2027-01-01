@@ -4,9 +4,13 @@ import { familyOf, formatFamily } from "../family/tree.js";
 import { QUIET_DAYS, worthWatching } from "../recheck/run.js";
 import { snapshotOf } from "../recheck/snapshot.js";
 import { check, formatVerdict } from "../scam/check.js";
+import { formatNext, locate, type Place } from "../scam/playbook.js";
 import type { Sources } from "../scam/sources.js";
 import type { Case } from "../schema.js";
 import type { Store } from "./store.js";
+
+// Messages from one scam tend to arrive within this time.
+const SAME_STORY_MS = 14 * 86_400_000;
 
 export async function investigate(opened: Case, store: Store, sources: Sources, key: string, index?: Index) {
   const { record, screenshots, replay, visit } = await check(opened, sources, { key, pastHighRisk: (value) => store.pastHighRisk(value, opened.id) });
@@ -17,18 +21,27 @@ export async function investigate(opened: Case, store: Store, sources: Sources, 
   const words = index && wording(record, visit?.text ?? "", key);
   let vector: number[] | null = null;
   let alike: string[] = [];
+  let place: Place | null = null;
   if (index && words) {
     try {
-      vector = await index.embed(words);
-      alike = (await index.search(vector)).filter((m) => m.score >= ALIKE).map((m) => m.id);
+      vector = (await index.embed([words]))[0]!;
+      const [cases, step] = await Promise.all([index.search(vector), locate(vector, index)]);
+      alike = cases.filter((m) => m.score >= ALIKE).map((m) => m.id);
+      place = step;
     } catch (error) {
       console.error("similar cases not found:", error instanceof Error ? error.message : "unknown");
     }
   }
   const risk = record.verdict?.risk;
-  const keep = index && vector && (risk === "high" || risk === "suspicious") ? vector : null;
+  const risky = risk === "high" || risk === "suspicious";
+  const keep = index && vector && risky ? vector : null;
+  // A genuine first message can read like a scam's, so a step is only named once something looked risky.
+  const earlier = place ? store.placesBefore(record.id, Date.now() - SAME_STORY_MS).filter((e) => e.playbook === place!.playbook) : [];
+  const next = place && (risky || earlier.some((e) => e.risky)) ? formatNext(place, earlier) : "";
+  if (place) store.savePlace(record.id, place);
   const text = [
     formatVerdict(record),
+    next,
     formatFamily(familyOf(record, store.riskyCases(), alike)),
     record.verdict?.risk === "high" && record.input.links.length ? "Send /report and I will help you get this website taken down." : "",
     watch ? `I will check this link daily and tell you if it changes or goes offline. I stop after ${QUIET_DAYS} days without a change.` : "",

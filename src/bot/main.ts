@@ -1,3 +1,4 @@
+// `node main.js seed-playbooks` loads the known scam steps into Pinecone.
 // `node main.js` runs the bot. `node main.js set-webhook <public url>` points Telegram at it.
 import { createBot } from "./server.js";
 import { openStore } from "./store.js";
@@ -8,6 +9,7 @@ import { sendPhotos, sendVideo, telegram } from "./telegram.js";
 import { transcribe } from "./voice.js";
 import { readImage } from "./screenshot.js";
 import { liveSources } from "../scam/sources.js";
+import { seed } from "../scam/playbook.js";
 import { pinecone, tidy } from "../family/similar.js";
 
 function required(name: string): string {
@@ -27,6 +29,9 @@ if (command === "set-webhook") {
     allowed_updates: ["message"],
   });
   console.log("webhook set");
+} else if (command === "seed-playbooks") {
+  if (!process.env.PINECONE_INDEX) throw new Error("PINECONE_INDEX must name the Pinecone index");
+  console.log(`${await seed(pinecone(process.env.PINECONE_INDEX))} examples saved`);
 } else {
   const store = openStore(process.env.DATABASE_PATH ?? "scamcheck.db");
   const key = required("IDENTIFIER_KEY");

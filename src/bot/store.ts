@@ -4,6 +4,7 @@ import type { Entry } from "../naughty/entry.js";
 import { dirname, join } from "node:path";
 import { Case } from "../schema.js";
 import type { Snapshot } from "../recheck/snapshot.js";
+import type { Place } from "../scam/playbook.js";
 
 // Screenshots are kept beside the database, one folder per case.
 export function openStore(path: string, files = join(dirname(path), "screenshots")) {
@@ -22,6 +23,7 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
     CREATE TABLE IF NOT EXISTS watch (case_id TEXT PRIMARY KEY, seen TEXT NOT NULL, changed_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS indexed (case_id TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS unindex (case_id TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS places (case_id TEXT PRIMARY KEY, playbook TEXT NOT NULL, step INTEGER NOT NULL);
   `);
   // Each pairing is two rows, one from each side.
   const partnerOf = (user: string) => {
@@ -99,6 +101,17 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
         // Websites and page designs are weaker: they are reported by the family tree but add no score.
         return c.verdict?.risk === "high" && c.identifiers.some((i) => !["domain", "page_design"].includes(i.kind) && i.value === value);
       }),
+    // Which step of a known scam a case reads like. Skipped if the case has been deleted.
+    savePlace(caseId: string, { playbook, step }: Place) {
+      db.prepare("INSERT OR REPLACE INTO places (case_id, playbook, step) SELECT id, ?, ? FROM cases WHERE id = ?").run(playbook, step, caseId);
+    },
+    // The same person's other cases since then. Nobody else's are ever used.
+    placesBefore: (caseId: string, since: number): (Place & { risky: boolean })[] =>
+      db.prepare(`
+        SELECT p.playbook, p.step, json_extract(c.record, '$.verdict.risk') AS risk FROM places p JOIN cases c ON c.id = p.case_id
+        WHERE c.id != ? AND c.user = (SELECT user FROM cases WHERE id = ?) AND json_extract(c.record, '$.createdAt') >= ?`)
+        .all(caseId, caseId, new Date(since).toISOString())
+        .map((row) => ({ playbook: String(row.playbook), step: Number(row.step), risky: row.risk === "high" || row.risk === "suspicious" })),
     hasCase: (id: string) => db.prepare("SELECT 1 FROM cases WHERE id = ?").get(id) !== undefined,
     // Which cases the search index holds. False if the case has been deleted.
     markIndexed: (id: string) =>
@@ -189,6 +202,7 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
         db.prepare("DELETE FROM down WHERE case_id = ?").run(String(row.id));
         db.prepare("INSERT OR IGNORE INTO unindex (case_id) SELECT case_id FROM indexed WHERE case_id = ?").run(String(row.id));
         db.prepare("DELETE FROM indexed WHERE case_id = ?").run(String(row.id));
+        db.prepare("DELETE FROM places WHERE case_id = ?").run(String(row.id));
       }
       db.prepare("DELETE FROM languages WHERE user = ?").run(user);
       return Number(db.prepare("DELETE FROM cases WHERE user = ?").run(user).changes);
