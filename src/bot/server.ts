@@ -7,6 +7,7 @@ import type { Case } from "../schema.js";
 import { landingPage } from "../landing/page.js";
 import { naughtyPage } from "../naughty/page.js";
 import type { Ask } from "../campaign/commands.js";
+import type { Ask as Mail, Message } from "../takedown/mail.js";
 import { alertFor } from "./shield.js";
 import { hash } from "./redact.js";
 
@@ -29,6 +30,8 @@ export type BotOptions = {
   report?: (record: Case) => Promise<string[]>;
   // The reviewer's campaign work. Returns what to send back.
   campaigns?: (ask: Ask) => Promise<string[]>;
+  // Asks for, approves or tests an emailed report. Returns what to tell each person.
+  mail?: (ask: Mail, chatId: number) => Promise<Message[]>;
   transcribe?: (fileId: string, mimeType: string, language: Language) => Promise<Transcript>;
   readImage?: (fileId: string, mimeType: string) => Promise<string>;
   deep?: (url: string) => Promise<string>;
@@ -38,7 +41,7 @@ export type BotOptions = {
   botName?: string; // for the dispute links
 };
 
-export function createBot({ store, secret, key, send, investigate, sendPhotos, sendVideo, report, transcribe, readImage, daily, admin, botName = "", tidy, campaigns, deep }: BotOptions) {
+export function createBot({ store, secret, key, send, investigate, sendPhotos, sendVideo, report, transcribe, readImage, daily, admin, botName = "", tidy, campaigns, mail, deep }: BotOptions) {
   let checking = false;
 
   // The Sprite may pause once a request ends, so this one stays open until the work is done.
@@ -83,6 +86,17 @@ export function createBot({ store, secret, key, send, investigate, sendPhotos, s
     if (reply.followUp) await send({ chatId: reply.chatId, text: reply.followUp });
     if (reply.report && report) {
       for (const text of await report(reply.report)) await send({ chatId: reply.chatId, text });
+    }
+    if (reply.mail) {
+      const messages = await mail?.(reply.mail, reply.chatId).catch((error: Error): Message[] => {
+        console.error("report email failed:", error.message);
+        return [{ chatId: reply.chatId, text: "That did not work just now. You can send the command again." }];
+      });
+      for (const { chatId, text, photo } of messages ?? [{ chatId: reply.chatId, text: "I cannot email reports yet. /report gives you a draft you can send yourself." }] as Message[]) {
+        // One person's chat being closed must not keep the message from the other.
+        await send({ chatId, text }).catch((error: Error) => console.error("report message not sent:", error.message));
+        if (photo) await sendPhotos?.(chatId, [{ image: photo, caption: "What the page showed." }]).catch((error: Error) => console.error("report picture not sent:", error.message));
+      }
     }
     if (reply.campaign && campaigns) {
       const texts = await campaigns(reply.campaign).catch((error: Error) => {

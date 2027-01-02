@@ -4,6 +4,7 @@ import { createBot } from "./server.js";
 import { openStore } from "./store.js";
 import { investigate } from "./investigate.js";
 import { liveLookups, takedownReport } from "../takedown/report.js";
+import { mailer, reportable } from "../takedown/mail.js";
 import { box } from "../campaign/box.js";
 import { campaigns } from "../campaign/commands.js";
 import { recheck } from "../recheck/run.js";
@@ -44,18 +45,24 @@ if (command === "set-webhook") {
   };
   // Without an index name, cases are linked by exact details only.
   const index = process.env.PINECONE_INDEX ? pinecone(process.env.PINECONE_INDEX) : undefined;
+  const admin = Number(process.env.ADMIN_CHAT_ID) || undefined;
+  // Reports are emailed as soon as there is an address to send from, one for replies, and a reviewer to approve them.
+  const { REPORT_FROM: from, REPORT_REPLY_TO: replyTo } = process.env;
+  const mail = admin && from && replyTo ? mailer({ store, admin, from, replyTo }) : undefined;
+  console.log(mail ? "report emails are on" : "report emails are off: set REPORT_FROM, REPORT_REPLY_TO and ADMIN_CHAT_ID");
   const bot = createBot({
     store,
     secret,
     key,
     sendPhotos,
     sendVideo,
-    report: takedownReport,
+    report: (record) => takedownReport(record, liveLookups, Boolean(mail && reportable(record))),
+    ...(mail && { mail }),
     campaigns: (ask) => campaigns(ask, { store, sources: liveSources, lookups: liveLookups, drive: box, key, index }),
     transcribe,
     readImage,
     deep: async (link) => formatDeep((await askBrowser("/deep", link)) as DeepReport),
-    admin: Number(process.env.ADMIN_CHAT_ID) || undefined,
+    admin,
     botName: process.env.BOT_NAME,
     investigate: (opened) => investigate(opened, store, liveSources, key, index),
     ...(index && { tidy: () => tidy(store, index) }),

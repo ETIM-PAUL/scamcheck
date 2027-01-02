@@ -4,6 +4,7 @@ import { parse } from "tldts";
 import type { Case, Identifier } from "../schema.js";
 import { isSecret } from "../wallet/explain.js";
 import type { Ask } from "../campaign/commands.js";
+import type { Ask as Mail } from "../takedown/mail.js";
 import { dispute, review, type Answer } from "../naughty/review.js";
 import { draftReport, methodIn, saysTheyPaid, urgentSteps, type Method } from "./paid.js";
 import { cleanLink, hash, redact } from "./redact.js";
@@ -34,7 +35,7 @@ export type Listen = { fileId: string; mimeType: string; language: Language; cap
 export type Look = { fileId: string; mimeType: string; caption: string; entities: Entity[] };
 // `check` is set when there is a case to look into after replying, `listen` when there is audio to hear first,
 // `look` when there is a picture to read first.
-export type Reply = { chatId: number; text: string; check?: Case; followUp?: string; photo?: string; notify?: { chatId: number; text: string }; listen?: Listen; look?: Look; report?: Case; campaign?: Ask; deep?: string };
+export type Reply = { chatId: number; text: string; check?: Case; followUp?: string; photo?: string; notify?: { chatId: number; text: string }; listen?: Listen; look?: Look; report?: Case; campaign?: Ask; mail?: Mail; deep?: string };
 
 export const PER_MINUTE = 5;
 export const PER_DAY = 30;
@@ -55,11 +56,14 @@ export const PRIVACY = `Privacy
 - Send /paid if you have already paid or shared details.
 - With Family Shield (/family), a relative you accept is told your risk level, never your message.
 - A website you send may be listed publicly as suspected, after a person approves it. Nothing about you is listed. Evidence from my own visit to it may be kept in a file service to report it.
+- If you ask me to report a website (/request), its address and what I found are emailed to the companies behind it after a person approves. Nothing about you is included.
 Never send me a PIN, password, one-time code or recovery phrase.`;
 
 const SECRET_WARNING = "That looks like a private key or recovery phrase, so I have not saved it. Delete your message and never share it. If you gave it to a website, move your funds to a new wallet now.";
 
 const WELCOME = `Forward me a suspicious message, link, screenshot or voice note and I will open a case.\nFor voice notes in Hausa or Yoruba, send /language.\nTo help take a scam website down, send /report.\nTo see what a website does behind the page, send /deep and the link.\n\n${PRIVACY}`;
+
+const canReport = (c: Case) => c.verdict?.risk === "high" && c.input.links.length > 0;
 
 export function handle(update: Update, store: Store, key: string, now = Date.now(), admin?: number, bot = ""): Reply | null {
   const message = update.message;
@@ -89,6 +93,11 @@ export function handle(update: Update, store: Store, key: string, now = Date.now
   const campaign = chatId === admin && ({ "/campaigns": "list", "/campaign": "show", "/pack": "pack" } as const)[command ?? ""];
   if (campaign) {
     return { ...reply(campaign === "pack" ? "Saving the evidence in Box…" : "Looking at the listed websites…"), campaign: { do: campaign, arg } };
+  }
+  const mail = chatId === admin && ({ "/send": "send", "/skip": "skip", "/testsend": "test" } as const)[command ?? ""];
+  if (mail) {
+    const record = mail === "test" ? (arg ? store.riskyCases().filter((c) => c.id === arg) : store.casesFor(user)).filter(canReport).at(-1) : undefined;
+    return { ...reply(mail === "skip" ? "One moment…" : "Sending…"), mail: { do: mail, id: arg, ...(record && { record }) } };
   }
   if (chatId === admin && /^\/(review|approve|reject|remove)$/.test(command ?? "")) {
     const answer: Answer = review(command!, arg, store, now);
@@ -126,9 +135,10 @@ export function handle(update: Update, store: Store, key: string, now = Date.now
     return { ...reply(answer.text), ...(answer.notify && { notify: answer.notify }) };
   }
   if (command === "/start" || command === "/help") return reply(WELCOME);
-  if (command === "/report") {
-    const target = store.casesFor(user).filter((c) => c.verdict?.risk === "high" && c.input.links.length && (!arg || c.id === arg)).at(-1);
+  if (command === "/report" || command === "/request") {
+    const target = store.casesFor(user).filter((c) => canReport(c) && (!arg || c.id === arg)).at(-1);
     if (!target) return reply("I have no high risk website of yours to report. Send me the link first.");
+    if (command === "/request") return { ...reply("Finding who to email…"), mail: { do: "request", id: target.id, record: target } };
     return { ...reply("Finding who can take it down…"), report: target };
   }
   if (command === "/deep") {

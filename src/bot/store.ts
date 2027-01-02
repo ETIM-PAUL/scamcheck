@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { Case } from "../schema.js";
 import type { Snapshot } from "../recheck/snapshot.js";
 import type { Place } from "../scam/playbook.js";
+import type { Abuse, Letter } from "../takedown/report.js";
 
 // Screenshots are kept beside the database, one folder per case.
 export function openStore(path: string, files = join(dirname(path), "screenshots")) {
@@ -26,6 +27,8 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
     CREATE TABLE IF NOT EXISTS unindex (case_id TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS sites (id TEXT PRIMARY KEY, site TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS places (case_id TEXT PRIMARY KEY, playbook TEXT NOT NULL, step INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS reports (domain TEXT PRIMARY KEY, case_id TEXT NOT NULL, status TEXT NOT NULL, report TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS mailed (domain TEXT NOT NULL, email TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (domain, email));
   `);
   const siteFolder = (id: string) => join(files, "sites", id.replace(/[^\w-]/g, ""));
   // Each pairing is two rows, one from each side.
@@ -115,6 +118,29 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
         WHERE c.id != ? AND c.user = (SELECT user FROM cases WHERE id = ?) AND json_extract(c.record, '$.createdAt') >= ?`)
         .all(caseId, caseId, new Date(since).toISOString())
         .map((row) => ({ playbook: String(row.playbook), step: Number(row.step), risky: row.risk === "high" || row.risk === "suspicious" })),
+    // Reports the reviewer has still to approve, or has turned down. One for each website.
+    reportState: (domain: string) => db.prepare("SELECT status FROM reports WHERE domain = ?").get(domain)?.status as "waiting" | "skipped" | undefined,
+    saveReport: (caseId: string, domain: string, report: { to: Abuse[]; letter: Letter }) =>
+      db.prepare("INSERT OR IGNORE INTO reports (domain, case_id, status, report) SELECT ?, id, 'waiting', ? FROM cases WHERE id = ?")
+        .run(domain, JSON.stringify(report), caseId).changes === 1,
+    report(caseId: string) {
+      const row = db.prepare("SELECT domain, report FROM reports WHERE case_id = ? AND case_id != ''").get(caseId);
+      return row ? { domain: String(row.domain), ...(JSON.parse(String(row.report)) as { to: Abuse[]; letter: Letter }) } : null;
+    },
+    skipReport: (caseId: string) => db.prepare("UPDATE reports SET status = 'skipped' WHERE case_id = ? AND case_id != ''").run(caseId).changes === 1,
+    dropReport(domain: string) {
+      db.prepare("DELETE FROM reports WHERE domain = ?").run(domain);
+    },
+    // Which company was emailed about which website. It holds nothing about who asked, so it outlives /forget.
+    wasMailed: (domain: string, email: string) => db.prepare("SELECT 1 FROM mailed WHERE domain = ? AND email = ?").get(domain, email.toLowerCase()) !== undefined,
+    markMailed(domain: string, email: string, at: number) {
+      db.prepare("INSERT OR REPLACE INTO mailed (domain, email, at) VALUES (?, ?, ?)").run(domain, email.toLowerCase(), at);
+    },
+    mailedSince: (since: number) => Number(db.prepare("SELECT count(*) AS n FROM mailed WHERE at > ?").get(since)!.n),
+    chatOf(caseId: string): number | null {
+      const row = db.prepare("SELECT chat_id FROM cases WHERE id = ?").get(caseId);
+      return row ? Number(row.chat_id) : null;
+    },
     hasCase: (id: string) => db.prepare("SELECT 1 FROM cases WHERE id = ?").get(id) !== undefined,
     // Which cases the search index holds. False if the case has been deleted.
     markIndexed: (id: string) =>
@@ -228,6 +254,9 @@ export function openStore(path: string, files = join(dirname(path), "screenshots
         db.prepare("DELETE FROM down WHERE case_id = ?").run(String(row.id));
         db.prepare("INSERT OR IGNORE INTO unindex (case_id) SELECT case_id FROM indexed WHERE case_id = ?").run(String(row.id));
         db.prepare("DELETE FROM indexed WHERE case_id = ?").run(String(row.id));
+        db.prepare("DELETE FROM reports WHERE case_id = ? AND status = 'waiting'").run(String(row.id));
+        // A website the reviewer turned down stays turned down, without the case.
+        db.prepare("UPDATE reports SET case_id = '', report = '{}' WHERE case_id = ?").run(String(row.id));
         db.prepare("DELETE FROM places WHERE case_id = ?").run(String(row.id));
       }
       db.prepare("DELETE FROM languages WHERE user = ?").run(user);
