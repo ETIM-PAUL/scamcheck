@@ -3,7 +3,7 @@
 **A Telegram agent that opens suspicious links so you don't have to, shows you the trap, and tells you what the scammer will try next.**
 
 > 💬 **[Try the bot](https://t.me/scamcheck911_bot)** · 🌐 **[Front page](https://scamcheck-core-ykwd.sprites.app)** · 🎅 **[The Naughty List](https://scamcheck-core-ykwd.sprites.app/naughty)**
-<!-- Add the demo video here: · ▶ **[Watch the demo](LINK)** -->
+· ▶ **[Watch the demo](https://drive.google.com/file/d/1ixs0muC5Uxo4gE4jvuePWF7aBA2j-LHc/view?usp=sharing)**
 
 Forward a message, link, screenshot or voice note. ScamCheck opens the link in a disposable browser on its own [Fly.io Sprite](https://sprites.dev), which holds **no API keys and no user data**. A second Sprite, which never opens the page, decides how risky it is and replies. Then it keeps watching and warns you if the page changes.
 
