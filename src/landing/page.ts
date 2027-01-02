@@ -49,6 +49,11 @@ ol p{margin-top:8px;font-size:16px}
 .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 48px;margin-top:36px}
 .cols p{margin-top:8px}
 .cols a{font-weight:700}
+.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mail{background:#fff;border-radius:20px;padding:26px;font-size:16px;line-height:1.5;overflow-wrap:anywhere}
+.mail p+p,.mail ul,.mail ul+p{margin:12px 0 0}
+.mail ul{padding-left:20px}
+.mail .subject{font-weight:700;border-bottom:3px solid var(--cheese);padding-bottom:12px}
 dl{margin:0;display:grid;gap:22px}
 dt{font-weight:800;font-size:19px}
 dd{margin:4px 0 0}
@@ -58,10 +63,11 @@ footer{background:var(--ink);color:#fff;padding:28px max(5vw,20px);display:flex;
 footer span{margin-right:auto}
 footer a{min-height:44px;display:inline-flex;align-items:center}
 @media(max-width:900px){
+nav a[href="#takedown"]{display:none}
 .hero .in,.two{grid-template-columns:minmax(0,1fr)}
 .hero svg{max-width:520px;margin-inline:auto}
 ol,.send{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:40px}.send{row-gap:18px}
-.cols{grid-template-columns:minmax(0,1fr)}}
+.cols,.pair{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){
 nav a:not(.keep){display:none}
 ol{grid-template-columns:minmax(0,1fr);border-left:6px solid var(--ink);gap:28px}
@@ -124,7 +130,7 @@ export function landingPage(botName: string): string {
 <meta property="og:description" content="A Telegram bot that opens suspicious links for you and shows you the trap.">
 <style>${STYLE}</style></head>
 <body>
-<nav><b>ScamCheck</b><a href="#how">How it works</a><a href="#paid">Already paid?</a><a href="#privacy">Privacy</a><a class="keep" href="/naughty">Naughty List</a></nav>
+<nav><b>ScamCheck</b><a href="#how">How it works</a><a href="#paid">Already paid?</a><a href="#takedown">Takedowns</a><a href="#privacy">Privacy</a><a class="keep" href="/naughty">Naughty List</a></nav>
 <header class="hero"><div class="in">
 <div><h1>Check a suspicious message before you tap</h1>
 <p>Forward it to ScamCheck on Telegram. It opens the link for you, shows you what the page is after, and tells you what to do next.</p>
@@ -156,11 +162,22 @@ ${TRAP}
 <p style="margin-top:16px;font-size:20px">Act now. Send <strong>/paid</strong> for urgent steps and a message you can send to your bank, or go straight to what you shared:</p>
 <div class="cmds"><span>/bank</span><span>/card</span><span>/crypto</span><span>/password</span></div>
 </div></section>
+<section class="band" id="takedown"><div class="in two">
+<div><h2>It can email the companies behind the site</h2>
+<p>Send <strong>/request</strong> after a high risk result. ScamCheck looks up the web host and domain company, and writes the report.</p>
+<p>A person checks it before anything is sent, and you are told when it goes out. The email says nothing about you. The companies decide whether to take the site down.</p>
+<p>Prefer to send it yourself? <strong>/report</strong> gives you the draft and the contacts.</p></div>
+<div><div class="mail"><p class="subject">Abuse report: suspected phishing on jollypenny[.]example</p>
+<p>Hello,</p>
+<p>I am reporting a suspected scam page: hxxps://jollypenny[.]example/verify</p>
+<p>What was found:</p><ul><li>The page asks for a PIN.</li><li>The page's code is set to send what you type to a private Telegram bot.</li></ul>
+<p>Please review it and take it down if you agree.</p></div>
+<p class="cap">A sample report about an invented bank, shortened.</p></div>
+</div></section>
 <section class="band white"><div class="in">
 <h2>It looks out for other people too</h2>
-<div class="cols">
+<div class="cols pair">
 <div><h3>Family Shield</h3><p>Pair with a relative and each of you is warned when the other receives something risky. They see the risk level, never the message.</p></div>
-<div><h3>Takedown help</h3><p>Send /report for the right abuse contacts and a draft you can send to get a scam website taken down.</p></div>
 <div><h3>The Naughty List</h3><p>Suspected scam websites, published only after a person approves each one. <a href="/naughty">See the list</a></p></div>
 </div></div></section>
 <section class="band dark" id="privacy"><div class="in two">
