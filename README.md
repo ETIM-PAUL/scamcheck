@@ -9,7 +9,7 @@ Forward a message, link, screenshot or voice note. ScamCheck opens the link in a
 
 It is made for people in Nigeria first: local banks and police contacts, and voice notes in English, Hausa and Yoruba.
 
-About 4,200 lines of TypeScript with four dependencies, and 115 tests. Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas/).
+About 4,400 lines of TypeScript with four dependencies, and 124 tests. Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas/).
 
 <table>
 <tr>
@@ -53,7 +53,7 @@ A scam link is hostile input. It should not be opened on your phone, or on the m
 | Sprites feature | How ScamCheck uses it |
 |---|---|
 | **A separate machine** | `scamcheck-browser` opens the page. It has no connectors and no database, so a page that broke out of the browser would find no provider keys and no cases. |
-| **Connectors** | Only `scamcheck-core` can use them. OpenAI, Deepgram, Firecrawl, Pinecone, Box and Telegram keys stay in the gateway, never in the code or on a Sprite. |
+| **Connectors** | Only `scamcheck-core` can use them. OpenAI, Deepgram, Firecrawl, Pinecone, Box, Resend and Telegram keys stay in the gateway, never in the code or on a Sprite. |
 | **Sprite URLs** | Telegram's message wakes the bot. The bot calls the browser at its own address with a shared secret. |
 | **Sleep** | Both Sprites sleep when idle and wake on a message. |
 | **Storage that stays** | Cases live in SQLite on the Sprite, with no database server to run. |
@@ -92,7 +92,7 @@ A scam link is hostile input. It should not be opened on your phone, or on the m
 - **Family Shield** warns a relative you accept when you receive something risky. They see the risk level, never the message.
 
 **Against the scammers**
-- **`/report`** finds the web host, domain company and police contacts, and drafts the report. You send it.
+- **`/report`** finds the web host, domain company and police contacts, and drafts the report. Send it yourself, or use **`/request`** and ScamCheck emails it to the web host and domain company after a person approves it.
 - **The Naughty List** publishes suspected scam websites after a person approves each one.
 - **Campaign packs** group listed websites that share a phone number, wallet or collection point, draft one report per company, and save the evidence with file hashes to **Box**.
 
@@ -117,7 +117,7 @@ We wrote these tests ourselves, so expect lower results on real messages. In the
 - Text from messages and pages is treated as evidence, never as instructions.
 - Pinecone receives a case id and numbers made from the redacted wording of risky cases, never the text. `/forget` deletes them.
 - Box receives evidence from our own visits to approved websites, never a user's message.
-- Nothing is published or reported without a person deciding to.
+- Nothing is published or reported without a person deciding to. Emailed reports say nothing about who asked, and our demo sites can never be reported.
 
 ## Known limits
 
@@ -127,6 +127,7 @@ We wrote these tests ourselves, so expect lower results on real messages. In the
 - A page that freezes or floods the browser is not inspected. The reply is then "Not enough information", unless other signs flag it.
 - There is a limit of 500 checks a day across everyone, which a few busy accounts could use up.
 - Box's connector cannot share or delete files, so a person does both.
+- Abuse contacts come from a public registry that does not always answer, and the companies decide what happens to a report.
 
 ## Commands
 
@@ -136,13 +137,14 @@ We wrote these tests ourselves, so expect lower results on real messages. In the
 | `/paid`, `/bank`, `/card`, `/crypto`, `/password` | Urgent steps if you already paid or shared details |
 | `/deep <link>` | What the website does behind the page |
 | `/report` | Takedown contacts and a draft report for your latest high risk link |
+| `/request` | Ask ScamCheck to email that report for you, after a person checks it |
 | `/family`, `/leave` | Set up or end Family Shield |
 | `/language` | Choose the language of your voice notes |
 | `/dispute` | Ask for a listed website to be reviewed |
 | `/privacy` | What is stored and shared |
 | `/forget` | Delete your cases |
 
-The reviewer also has `/review`, `/approve`, `/reject` and `/remove` for the Naughty List, and `/campaigns`, `/campaign <id>` and `/pack <id>` for campaign packs.
+The reviewer also has `/review`, `/approve`, `/reject` and `/remove` for the Naughty List, `/send`, `/skip` and `/testsend` for emailed reports, and `/campaigns`, `/campaign <id>` and `/pack <id>` for campaign packs.
 
 ## Run it locally
 
@@ -172,6 +174,7 @@ node dist/src/demo/site.js                      # the invented bank. SITE=parcel
    - Firecrawl
    - Pinecone (optional). First create a dense index in Pinecone with 1536 dimensions and the cosine metric.
    - Box (optional), for `/pack`. Use a separate Box account, as the connector can reach all of it.
+   - Resend (optional), to email reports. Use a key with sending access only.
    - Custom API `https://api.telegram.org`, with the token in the path as `bot{token}`
    - Custom API `https://api.telegram.org/file`, with the token in the path as `bot{token}`
 3. Copy `src`, `test`, `package.json`, `package-lock.json` and `tsconfig.json` to `/home/sprite/scamcheck` on each, then run `npm ci && npx tsc` there. On the browser Sprite, also install `ffmpeg` and Chromium (`npx playwright install --with-deps chromium`).
@@ -185,6 +188,8 @@ node dist/src/demo/site.js                      # the invented bank. SITE=parcel
 | `BROWSER_SECRET` | both | 32+ random characters shared by the two |
 | `RECHECK_SECRET` | bot | 32+ random characters for the daily recheck (optional) |
 | `ADMIN_CHAT_ID` | bot | Telegram chat of the reviewer (optional) |
+| `REPORT_FROM` | bot | Sender of reports, on a domain verified in Resend, such as `ScamCheck <reports@your-domain>` (optional) |
+| `REPORT_REPLY_TO` | bot | Inbox that gets replies and `/testsend` emails (optional) |
 | `PINECONE_INDEX` | bot | Name of the Pinecone index, to link similarly worded cases (optional) |
 | `BOT_NAME` | bot | Bot username, for invitation and dispute links |
 
